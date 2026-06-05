@@ -1,0 +1,11 @@
+FROM gcc:13
+
+WORKDIR /app
+
+COPY coordinator_server_docker.cpp ./coordinator_server.cpp
+
+RUN g++ coordinator_server.cpp -o coordinator_server
+
+EXPOSE 7000
+
+CMD ["./coordinator_server"]

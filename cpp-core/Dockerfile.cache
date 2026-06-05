@@ -1,0 +1,11 @@
+FROM gcc:13
+
+WORKDIR /app
+
+COPY cache-node/server_docker.cpp ./server.cpp
+
+RUN g++ server.cpp -o cache_node
+
+EXPOSE 5001 5002 5003
+
+CMD ["./cache_node", "5001"]

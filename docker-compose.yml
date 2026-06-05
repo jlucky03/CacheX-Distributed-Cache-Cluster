@@ -1,0 +1,61 @@
+services:
+  node1:
+    build:
+      context: ./cpp-core
+      dockerfile: Dockerfile.cache
+    container_name: node1
+    command: ["./cache_node", "5001"]
+    ports:
+      - "5001:5001"
+
+  node2:
+    build:
+      context: ./cpp-core
+      dockerfile: Dockerfile.cache
+    container_name: node2
+    command: ["./cache_node", "5002"]
+    ports:
+      - "5002:5002"
+
+  node3:
+    build:
+      context: ./cpp-core
+      dockerfile: Dockerfile.cache
+    container_name: node3
+    command: ["./cache_node", "5003"]
+    ports:
+      - "5003:5003"
+
+  coordinator:
+    build:
+      context: ./cpp-core
+      dockerfile: Dockerfile.coordinator
+    container_name: coordinator
+    ports:
+      - "7000:7000"
+    depends_on:
+      - node1
+      - node2
+      - node3
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: backend
+    ports:
+      - "3000:3000"
+    depends_on:
+      - coordinator
+    environment:
+      COORDINATOR_HOST: coordinator
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: frontend
+    ports:
+      - "5173:5173"
+    depends_on:
+      - backend
