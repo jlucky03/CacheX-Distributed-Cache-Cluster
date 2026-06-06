@@ -217,6 +217,26 @@ public:
         ans += "]";
         return ans;
     }
+
+    string dumpKeys() {
+        vector<string> keys;
+    
+        for (auto &p : dll) {
+            keys.push_back(p.first);
+        }
+    
+        string ans = "";
+    
+        for (string &key : keys) {
+            if (!mp.count(key) || isExpired(key)) continue;
+    
+            string value = mp[key]->second;
+            ans += "KEY " + key + " " + value + "\n";
+        }
+    
+        ans += "END";
+        return ans;
+    }
 };
 
 string process(LRUCache &cache, string input) {
@@ -252,6 +272,8 @@ string process(LRUCache &cache, string input) {
     if (cmd == "STATS") return cache.stats();
 
     if (cmd == "TOP_KEYS") return cache.topKeys();
+
+    if (cmd == "DUMP_KEYS") return cache.dumpKeys();
 
     return "INVALID_COMMAND";
 }

@@ -269,6 +269,92 @@ void logEvent(string type, string message) {
     cout << "EVENT " << type << " " << message << endl;
 }
 
+unordered_map<string, string> parseDumpKeys(string dump) {
+    unordered_map<string, string> data;
+
+    stringstream ss(dump);
+    string line;
+
+    while (getline(ss, line)) {
+        if (line == "END") break;
+
+        stringstream row(line);
+        string tag, key, value;
+        row >> tag >> key >> value;
+
+        if (tag == "KEY" && !key.empty()) {
+            data[key] = value;
+        }
+    }
+
+    return data;
+}
+
+unordered_map<string, string> collectKeysFromNodes(vector<Node> sourceNodes) {
+    unordered_map<string, string> allKeys;
+
+    for (auto &node : sourceNodes) {
+        string res = sendToNode(node, "DUMP_KEYS");
+
+        if (res == "NODE_DOWN" ||
+            res == "NO_RESPONSE" ||
+            res == "SOCKET_ERROR" ||
+            res == "HOST_NOT_FOUND" ||
+            res == "INVALID_COMMAND") {
+            continue;
+        }
+
+        auto nodeKeys = parseDumpKeys(res);
+
+        for (auto &p : nodeKeys) {
+            allKeys[p.first] = p.second;
+        }
+    }
+
+    return allKeys;
+}
+
+int rebalanceCluster(HashRing &ring, unordered_map<string, string> allKeys) {
+    logEvent("REBALANCE_STARTED", "keys=" + to_string(allKeys.size()));
+
+    int moved = 0;
+
+    for (auto &entry : allKeys) {
+        string key = entry.first;
+        string value = entry.second;
+
+        vector<Node> targets = ring.getOriginalNodes(key, 2);
+
+        set<string> desiredOwners;
+
+        for (auto &node : targets) {
+            desiredOwners.insert(node.name);
+
+            if (!alive[node.name]) continue;
+
+            // Basic rebalancing implementation
+            // TODO: preserve remaining TTL during migration
+            string res = sendToNode(node, "SET " + key + " " + value + " 0");
+
+            if (res == "OK") {
+                moved++;
+                logEvent("KEY_MOVED", key + " -> " + node.name);
+            }
+        }
+
+        for (auto &node : allNodes) {
+            if (!alive[node.name]) continue;
+            if (desiredOwners.count(node.name)) continue;
+
+            sendToNode(node, "DEL " + key);
+        }
+    }
+
+    logEvent("REBALANCE_COMPLETED", "moved=" + to_string(moved));
+
+    return moved;
+}
+
 bool isNodeRegistered(string nodeName) {
     for (const auto &node : allNodes) {
         if (node.name == nodeName) return true;
@@ -302,7 +388,8 @@ string addNodeCommand(HashRing &ring, string command) {
     allNodes.push_back(node);
     ring.addNode(node);
 
-    // TODO: trigger key rebalancing after membership change
+    unordered_map<string, string> snapshot = collectKeysFromNodes(allNodes);
+    int moved = rebalanceCluster(ring, snapshot);
 
     string probe = sendToNode(node, "STATS");
     bool reachable = isSuccessfulProbe(probe);
@@ -313,7 +400,11 @@ string addNodeCommand(HashRing &ring, string command) {
     string status = reachable ? "UP" : "DOWN";
     logEvent("NODE_ADDED", name + " host=" + host + " port=" + to_string(port) + " status=" + status);
 
-    return "NODE_ADDED " + name + " host=" + host + " port=" + to_string(port) + " status=" + status;
+    return "NODE_ADDED " + name +
+    " host=" + host +
+    " port=" + to_string(port) +
+    " status=" + status +
+    " REBALANCE_COMPLETED moved=" + to_string(moved);
 }
 
 string removeNodeCommand(HashRing &ring, string command) {
@@ -329,6 +420,8 @@ string removeNodeCommand(HashRing &ring, string command) {
     if (!isNodeRegistered(name)) {
         return "NODE_NOT_FOUND";
     }
+    
+    unordered_map<string, string> snapshot = collectKeysFromNodes(allNodes);
 
     ring.removeNode(name);
     allNodes.erase(
@@ -338,11 +431,12 @@ string removeNodeCommand(HashRing &ring, string command) {
         allNodes.end()
     );
 
-    // TODO: trigger key rebalancing after membership change
+    int moved = rebalanceCluster(ring, snapshot);
 
     logEvent("NODE_REMOVED", name);
 
-    return "NODE_REMOVED " + name;
+    return "NODE_REMOVED " + name +
+       " REBALANCE_COMPLETED moved=" + to_string(moved);
 }
 
 string handleCommand(HashRing &ring, string command) {
