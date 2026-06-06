@@ -20,6 +20,10 @@ struct Node {
 
 unordered_map<string, bool> alive;
 
+const int REPLICATION_FACTOR = 2;
+const int WRITE_QUORUM = 2;
+const int READ_QUORUM = 1;
+
 vector<Node> allNodes = {
     {"Node1", "node1", 5001},
     {"Node2", "node2", 5002},
@@ -323,7 +327,7 @@ int rebalanceCluster(HashRing &ring, unordered_map<string, string> allKeys) {
         string key = entry.first;
         string value = entry.second;
 
-        vector<Node> targets = ring.getOriginalNodes(key, 2);
+        vector<Node> targets = ring.getOriginalNodes(key, REPLICATION_FACTOR);
 
         set<string> desiredOwners;
 
@@ -498,21 +502,40 @@ string handleCommand(HashRing &ring, string command) {
 
     if (type == "SET") {
         string ans = "{";
-
+        int okCount = 0;
+    
         for (int i = 0; i < (int)originalTargets.size(); i++) {
             Node node = originalTargets[i];
-
+    
+            ans += "\"" + node.name + "\":\"";
+    
             if (!alive[node.name]) {
-                ans += "\"" + node.name + "\":\"DOWN\"";
+                ans += "DOWN";
             } else {
                 string res = sendToNode(node, command);
-                ans += "\"" + node.name + "\":\"" + res + "\"";
+                ans += res;
+    
+                if (res == "OK") {
+                    okCount++;
+                }
             }
-
+    
+            ans += "\"";
+    
             if (i + 1 < (int)originalTargets.size()) ans += ",";
         }
-
+    
+        ans += ",\"writeQuorum\":\"";
+    
+        if (okCount >= WRITE_QUORUM) {
+            ans += "WRITE_QUORUM_OK ";
+        } else {
+            ans += "WRITE_QUORUM_FAILED ";
+        }
+    
+        ans += to_string(okCount) + "/" + to_string(WRITE_QUORUM) + "\"";
         ans += "}";
+    
         return ans;
     }
 
@@ -541,32 +564,53 @@ string handleCommand(HashRing &ring, string command) {
             }
 
             return "{\"value\":\"" + res +
-                   "\",\"servedBy\":\"" + node.name +
-                   "\",\"originalPrimary\":\"" + originalPrimary +
-                   "\",\"source\":\"" + source + "\"}";
+            "\",\"servedBy\":\"" + node.name +
+            "\",\"originalPrimary\":\"" + originalPrimary +
+            "\",\"source\":\"" + source +
+            "\",\"readQuorum\":\"READ_QUORUM_OK 1/" + to_string(READ_QUORUM) + "\"}";
         }
 
         return "{\"value\":\"NOT_FOUND\",\"servedBy\":\"NONE\",\"originalPrimary\":\"" +
-               originalPrimary + "\",\"source\":\"MISS\"}";
+        originalPrimary + "\",\"source\":\"MISS\",\"readQuorum\":\"READ_QUORUM_FAILED 0/" +
+        to_string(READ_QUORUM) + "\"}";
     }
 
     if (type == "DEL") {
         string ans = "{";
-
+        int okCount = 0;
+    
         for (int i = 0; i < (int)originalTargets.size(); i++) {
             Node node = originalTargets[i];
-
+    
+            ans += "\"" + node.name + "\":\"";
+    
             if (!alive[node.name]) {
-                ans += "\"" + node.name + "\":\"DOWN\"";
+                ans += "DOWN";
             } else {
                 string res = sendToNode(node, command);
-                ans += "\"" + node.name + "\":\"" + res + "\"";
+                ans += res;
+    
+                if (res == "DELETED" || res == "NOT_FOUND") {
+                    okCount++;
+                }
             }
-
+    
+            ans += "\"";
+    
             if (i + 1 < (int)originalTargets.size()) ans += ",";
         }
-
+    
+        ans += ",\"writeQuorum\":\"";
+    
+        if (okCount >= WRITE_QUORUM) {
+            ans += "WRITE_QUORUM_OK ";
+        } else {
+            ans += "WRITE_QUORUM_FAILED ";
+        }
+    
+        ans += to_string(okCount) + "/" + to_string(WRITE_QUORUM) + "\"";
         ans += "}";
+    
         return ans;
     }
 
