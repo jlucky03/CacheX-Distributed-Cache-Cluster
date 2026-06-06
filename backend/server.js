@@ -38,6 +38,98 @@ function parseStats(str) {
   return obj;
 }
 
+function aggregateClusterMetrics(rawStats) {
+  const totals = {
+    hits: 0,
+    misses: 0,
+    requests: 0,
+    evictions: 0,
+    expired: 0,
+    keys: 0,
+  };
+
+  for (const node in rawStats) {
+    const stats = parseStats(rawStats[node]);
+    if (stats.status === "DOWN") continue;
+
+    totals.hits += stats.hits || 0;
+    totals.misses += stats.misses || 0;
+    totals.requests += stats.requests || 0;
+    totals.evictions += stats.evictions || 0;
+    totals.expired += stats.expired || 0;
+    totals.keys += stats.keys || 0;
+  }
+
+  return totals;
+}
+
+function countActiveNodes(rawNodes) {
+  return Object.values(rawNodes).filter((status) => status === "UP").length;
+}
+
+function formatPrometheusMetrics(totals, activeNodes) {
+  const definitions = [
+    {
+      name: "cache_hits_total",
+      type: "counter",
+      help: "Total cache hits across all nodes",
+      value: totals.hits,
+    },
+    {
+      name: "cache_misses_total",
+      type: "counter",
+      help: "Total cache misses across all nodes",
+      value: totals.misses,
+    },
+    {
+      name: "cache_requests_total",
+      type: "counter",
+      help: "Total cache requests across all nodes",
+      value: totals.requests,
+    },
+    {
+      name: "cache_evictions_total",
+      type: "counter",
+      help: "Total LRU evictions across all nodes",
+      value: totals.evictions,
+    },
+    {
+      name: "cache_expired_total",
+      type: "counter",
+      help: "Total expired keys across all nodes",
+      value: totals.expired,
+    },
+    {
+      name: "cache_keys_total",
+      type: "gauge",
+      help: "Total keys stored across all nodes",
+      value: totals.keys,
+    },
+    {
+      name: "failovers_total",
+      type: "counter",
+      help: "Total failover GET responses served by replica",
+      // TODO: expose from coordinator stats when failover counting is available
+      value: 0,
+    },
+    {
+      name: "active_nodes",
+      type: "gauge",
+      help: "Number of healthy active cache nodes",
+      value: activeNodes,
+    },
+  ];
+
+  return (
+    definitions
+      .map(
+        (metric) =>
+          `# HELP ${metric.name} ${metric.help}\n# TYPE ${metric.name} ${metric.type}\n${metric.name} ${metric.value}`
+      )
+      .join("\n\n") + "\n"
+  );
+}
+
 app.get("/", (req, res) => {
   res.send("Distributed Cache API Running");
 });
@@ -119,6 +211,68 @@ app.get("/cluster/topkeys", async (req, res) => {
 app.get("/cluster/nodes", async (req, res) => {
   const result = await sendCommand("NODES");
   res.json(JSON.parse(result));
+});
+
+app.post("/cluster/command", async (req, res) => {
+  const { command } = req.body;
+
+  if (typeof command !== "string" || command.trim().length === 0) {
+    return res.status(400).json({ error: "command must be a non-empty string" });
+  }
+
+  if (command.length > 300) {
+    return res.status(400).json({ error: "command exceeds maximum length of 300 characters" });
+  }
+
+  const trimmedCommand = command.trim();
+
+  try {
+    const result = await sendCommand(trimmedCommand);
+
+    if (result.startsWith("NODE_ADDED")) {
+      addEvent("NODE_ADDED", result);
+    } else if (result.startsWith("NODE_REMOVED")) {
+      addEvent("NODE_REMOVED", result);
+    }
+
+    try {
+      res.json({ command: trimmedCommand, result: JSON.parse(result) });
+    } catch {
+      res.json({ command: trimmedCommand, result });
+    }
+  } catch (err) {
+    res.status(503).json({ error: err.toString() });
+  }
+});
+
+app.get("/metrics", async (req, res) => {
+  const contentType = "text/plain; version=0.0.4; charset=utf-8";
+  res.set("Content-Type", contentType);
+
+  try {
+    const [statsResult, nodesResult] = await Promise.all([
+      sendCommand("CLUSTER_STATS"),
+      sendCommand("NODES"),
+    ]);
+
+    const rawStats = JSON.parse(statsResult);
+    const rawNodes = JSON.parse(nodesResult);
+    const totals = aggregateClusterMetrics(rawStats);
+    const activeNodes = countActiveNodes(rawNodes);
+
+    res.send(formatPrometheusMetrics(totals, activeNodes));
+  } catch {
+    const emptyTotals = {
+      hits: 0,
+      misses: 0,
+      requests: 0,
+      evictions: 0,
+      expired: 0,
+      keys: 0,
+    };
+
+    res.status(503).send(formatPrometheusMetrics(emptyTotals, 0));
+  }
 });
 
 app.get("/routing/:key", async (req, res) => {

@@ -47,6 +47,17 @@ public:
         alive[node.name] = true;
     }
 
+    void removeNode(string nodeName) {
+        for (auto it = ring.begin(); it != ring.end(); ) {
+            if (it->second.name == nodeName) {
+                it = ring.erase(it);
+            } else {
+                ++it;
+            }
+        }
+        alive.erase(nodeName);
+    }
+
     vector<Node> getOriginalNodes(string key, int count) {
         vector<Node> res;
         set<string> used;
@@ -254,6 +265,86 @@ string clusterTopKeys() {
     return ans;
 }
 
+void logEvent(string type, string message) {
+    cout << "EVENT " << type << " " << message << endl;
+}
+
+bool isNodeRegistered(string nodeName) {
+    for (const auto &node : allNodes) {
+        if (node.name == nodeName) return true;
+    }
+    return false;
+}
+
+bool isSuccessfulProbe(string response) {
+    return response != "NODE_DOWN" &&
+           response != "NO_RESPONSE" &&
+           response != "SOCKET_ERROR" &&
+           response != "HOST_NOT_FOUND";
+}
+
+string addNodeCommand(HashRing &ring, string command) {
+    stringstream ss(command);
+    string type, name, host;
+    int port = 0;
+
+    ss >> type >> name >> host >> port;
+
+    if (name.empty() || host.empty() || port <= 0 || port > 65535) {
+        return "INVALID_ADD_NODE";
+    }
+
+    if (isNodeRegistered(name)) {
+        return "DUPLICATE_NODE";
+    }
+
+    Node node = {name, host, port};
+    allNodes.push_back(node);
+    ring.addNode(node);
+
+    // TODO: trigger key rebalancing after membership change
+
+    string probe = sendToNode(node, "STATS");
+    bool reachable = isSuccessfulProbe(probe);
+    if (!reachable) {
+        alive[name] = false;
+    }
+
+    string status = reachable ? "UP" : "DOWN";
+    logEvent("NODE_ADDED", name + " host=" + host + " port=" + to_string(port) + " status=" + status);
+
+    return "NODE_ADDED " + name + " host=" + host + " port=" + to_string(port) + " status=" + status;
+}
+
+string removeNodeCommand(HashRing &ring, string command) {
+    stringstream ss(command);
+    string type, name;
+
+    ss >> type >> name;
+
+    if (name.empty()) {
+        return "INVALID_REMOVE_NODE";
+    }
+
+    if (!isNodeRegistered(name)) {
+        return "NODE_NOT_FOUND";
+    }
+
+    ring.removeNode(name);
+    allNodes.erase(
+        remove_if(allNodes.begin(), allNodes.end(), [&](const Node &node) {
+            return node.name == name;
+        }),
+        allNodes.end()
+    );
+
+    // TODO: trigger key rebalancing after membership change
+
+    logEvent("NODE_REMOVED", name);
+
+    return "NODE_REMOVED " + name;
+}
+
 string handleCommand(HashRing &ring, string command) {
     string type = getType(command);
 
@@ -283,6 +374,9 @@ string handleCommand(HashRing &ring, string command) {
         alive[nodeName] = true;
         return nodeName + " UP";
     }
+
+    if (type == "ADD_NODE") return addNodeCommand(ring, command);
+    if (type == "REMOVE_NODE") return removeNodeCommand(ring, command);
 
     if (type == "ROUTE") {
         string key = getKey(command);
