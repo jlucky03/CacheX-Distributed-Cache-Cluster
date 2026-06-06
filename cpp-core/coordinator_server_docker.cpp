@@ -53,11 +53,8 @@ public:
 
     void removeNode(string nodeName) {
         for (auto it = ring.begin(); it != ring.end(); ) {
-            if (it->second.name == nodeName) {
-                it = ring.erase(it);
-            } else {
-                ++it;
-            }
+            if (it->second.name == nodeName) it = ring.erase(it);
+            else ++it;
         }
         alive.erase(nodeName);
     }
@@ -65,6 +62,8 @@ public:
     vector<Node> getOriginalNodes(string key, int count) {
         vector<Node> res;
         set<string> used;
+
+        if (ring.empty()) return res;
 
         size_t h = getHash(key);
         auto it = ring.lower_bound(h);
@@ -80,7 +79,7 @@ public:
                 used.insert(node.name);
             }
 
-            it++;
+            ++it;
             if (it == ring.end()) it = ring.begin();
             checked++;
         }
@@ -157,12 +156,8 @@ string clusterStats() {
 
         ans += "\"" + node.name + "\":\"";
 
-        if (!alive[node.name]) {
-            ans += "DOWN";
-        } else {
-            string res = sendToNode(node, "STATS");
-            ans += res;
-        }
+        if (!alive[node.name]) ans += "DOWN";
+        else ans += sendToNode(node, "STATS");
 
         ans += "\"";
         if (i + 1 < (int)allNodes.size()) ans += ",";
@@ -180,12 +175,8 @@ string clusterClear() {
 
         ans += "\"" + node.name + "\":\"";
 
-        if (!alive[node.name]) {
-            ans += "DOWN";
-        } else {
-            string res = sendToNode(node, "CLEAR");
-            ans += res;
-        }
+        if (!alive[node.name]) ans += "DOWN";
+        else ans += sendToNode(node, "CLEAR");
 
         ans += "\"";
         if (i + 1 < (int)allNodes.size()) ans += ",";
@@ -254,6 +245,7 @@ string clusterTopKeys() {
     for (auto &entry : merged) {
         ranked.push_back({entry.second, entry.first});
     }
+
     sort(ranked.rbegin(), ranked.rend());
 
     string ans = "[";
@@ -262,6 +254,7 @@ string clusterTopKeys() {
     for (int i = 0; i < lim; i++) {
         ans += "{\"key\":\"" + ranked[i].second +
                "\",\"hits\":" + to_string(ranked[i].first) + "}";
+
         if (i + 1 < lim) ans += ",";
     }
 
@@ -298,6 +291,8 @@ unordered_map<string, string> collectKeysFromNodes(vector<Node> sourceNodes) {
     unordered_map<string, string> allKeys;
 
     for (auto &node : sourceNodes) {
+        if (!alive[node.name]) continue;
+
         string res = sendToNode(node, "DUMP_KEYS");
 
         if (res == "NODE_DOWN" ||
@@ -328,7 +323,6 @@ int rebalanceCluster(HashRing &ring, unordered_map<string, string> allKeys) {
         string value = entry.second;
 
         vector<Node> targets = ring.getOriginalNodes(key, REPLICATION_FACTOR);
-
         set<string> desiredOwners;
 
         for (auto &node : targets) {
@@ -389,26 +383,29 @@ string addNodeCommand(HashRing &ring, string command) {
     }
 
     Node node = {name, host, port};
-    allNodes.push_back(node);
-    ring.addNode(node);
-
-    unordered_map<string, string> snapshot = collectKeysFromNodes(allNodes);
-    int moved = rebalanceCluster(ring, snapshot);
 
     string probe = sendToNode(node, "STATS");
     bool reachable = isSuccessfulProbe(probe);
+
+    allNodes.push_back(node);
+    ring.addNode(node);
+
     if (!reachable) {
         alive[name] = false;
     }
 
+    unordered_map<string, string> snapshot = collectKeysFromNodes(allNodes);
+    int moved = rebalanceCluster(ring, snapshot);
+
     string status = reachable ? "UP" : "DOWN";
+
     logEvent("NODE_ADDED", name + " host=" + host + " port=" + to_string(port) + " status=" + status);
 
     return "NODE_ADDED " + name +
-    " host=" + host +
-    " port=" + to_string(port) +
-    " status=" + status +
-    " REBALANCE_COMPLETED moved=" + to_string(moved);
+           " host=" + host +
+           " port=" + to_string(port) +
+           " status=" + status +
+           " REBALANCE_COMPLETED moved=" + to_string(moved);
 }
 
 string removeNodeCommand(HashRing &ring, string command) {
@@ -424,10 +421,11 @@ string removeNodeCommand(HashRing &ring, string command) {
     if (!isNodeRegistered(name)) {
         return "NODE_NOT_FOUND";
     }
-    
+
     unordered_map<string, string> snapshot = collectKeysFromNodes(allNodes);
 
     ring.removeNode(name);
+
     allNodes.erase(
         remove_if(allNodes.begin(), allNodes.end(), [&](const Node &node) {
             return node.name == name;
@@ -440,7 +438,7 @@ string removeNodeCommand(HashRing &ring, string command) {
     logEvent("NODE_REMOVED", name);
 
     return "NODE_REMOVED " + name +
-       " REBALANCE_COMPLETED moved=" + to_string(moved);
+           " REBALANCE_COMPLETED moved=" + to_string(moved);
 }
 
 string handleCommand(HashRing &ring, string command) {
@@ -479,7 +477,11 @@ string handleCommand(HashRing &ring, string command) {
     if (type == "ROUTE") {
         string key = getKey(command);
 
-        auto nodes = ring.getOriginalNodes(key, 2);
+        auto nodes = ring.getOriginalNodes(key, REPLICATION_FACTOR);
+
+        if ((int)nodes.size() < REPLICATION_FACTOR) {
+            return "NO_ENOUGH_NODES_IN_RING";
+        }
 
         string ans = "{";
         ans += "\"primary\":\"" + nodes[0].name + "\",";
@@ -494,7 +496,7 @@ string handleCommand(HashRing &ring, string command) {
     }
 
     string key = getKey(command);
-    vector<Node> originalTargets = ring.getOriginalNodes(key, 2);
+    vector<Node> originalTargets = ring.getOriginalNodes(key, REPLICATION_FACTOR);
 
     if (originalTargets.empty()) return "NO_NODES_IN_RING";
 
@@ -503,44 +505,47 @@ string handleCommand(HashRing &ring, string command) {
     if (type == "SET") {
         string ans = "{";
         int okCount = 0;
-    
+
         for (int i = 0; i < (int)originalTargets.size(); i++) {
             Node node = originalTargets[i];
-    
+
             ans += "\"" + node.name + "\":\"";
-    
+
             if (!alive[node.name]) {
                 ans += "DOWN";
             } else {
                 string res = sendToNode(node, command);
                 ans += res;
-    
+
                 if (res == "OK") {
                     okCount++;
                 }
             }
-    
+
             ans += "\"";
-    
+
             if (i + 1 < (int)originalTargets.size()) ans += ",";
         }
-    
-        ans += ",\"writeQuorum\":\"";
-    
+
+        if (!originalTargets.empty()) ans += ",";
+        ans += "\"writeQuorum\":\"";
+
         if (okCount >= WRITE_QUORUM) {
             ans += "WRITE_QUORUM_OK ";
         } else {
             ans += "WRITE_QUORUM_FAILED ";
         }
-    
+
         ans += to_string(okCount) + "/" + to_string(WRITE_QUORUM) + "\"";
         ans += "}";
-    
+
         return ans;
     }
 
     if (type == "GET") {
         bool primaryUnavailable = !alive[originalPrimary];
+
+        int readCount = 0;
 
         for (auto &node : originalTargets) {
             if (!alive[node.name]) continue;
@@ -556,61 +561,68 @@ string handleCommand(HashRing &ring, string command) {
 
             if (res == "NOT_FOUND") continue;
 
-            string source;
-            if (node.name == originalPrimary) {
-                source = "PRIMARY";
-            } else {
-                source = primaryUnavailable ? "REPLICA_FAILOVER" : "REPLICA";
-            }
+            readCount++;
 
-            return "{\"value\":\"" + res +
-            "\",\"servedBy\":\"" + node.name +
-            "\",\"originalPrimary\":\"" + originalPrimary +
-            "\",\"source\":\"" + source +
-            "\",\"readQuorum\":\"READ_QUORUM_OK 1/" + to_string(READ_QUORUM) + "\"}";
+            if (readCount >= READ_QUORUM) {
+                string source;
+
+                if (node.name == originalPrimary) {
+                    source = "PRIMARY";
+                } else {
+                    source = primaryUnavailable ? "REPLICA_FAILOVER" : "REPLICA";
+                }
+
+                return "{\"value\":\"" + res +
+                       "\",\"servedBy\":\"" + node.name +
+                       "\",\"originalPrimary\":\"" + originalPrimary +
+                       "\",\"source\":\"" + source +
+                       "\",\"readQuorum\":\"READ_QUORUM_OK " +
+                       to_string(readCount) + "/" + to_string(READ_QUORUM) + "\"}";
+            }
         }
 
         return "{\"value\":\"NOT_FOUND\",\"servedBy\":\"NONE\",\"originalPrimary\":\"" +
-        originalPrimary + "\",\"source\":\"MISS\",\"readQuorum\":\"READ_QUORUM_FAILED 0/" +
-        to_string(READ_QUORUM) + "\"}";
+               originalPrimary + "\",\"source\":\"MISS\",\"readQuorum\":\"READ_QUORUM_FAILED 0/" +
+               to_string(READ_QUORUM) + "\"}";
     }
 
     if (type == "DEL") {
         string ans = "{";
         int okCount = 0;
-    
+
         for (int i = 0; i < (int)originalTargets.size(); i++) {
             Node node = originalTargets[i];
-    
+
             ans += "\"" + node.name + "\":\"";
-    
+
             if (!alive[node.name]) {
                 ans += "DOWN";
             } else {
                 string res = sendToNode(node, command);
                 ans += res;
-    
+
                 if (res == "DELETED" || res == "NOT_FOUND") {
                     okCount++;
                 }
             }
-    
+
             ans += "\"";
-    
+
             if (i + 1 < (int)originalTargets.size()) ans += ",";
         }
-    
-        ans += ",\"writeQuorum\":\"";
-    
+
+        if (!originalTargets.empty()) ans += ",";
+        ans += "\"writeQuorum\":\"";
+
         if (okCount >= WRITE_QUORUM) {
             ans += "WRITE_QUORUM_OK ";
         } else {
             ans += "WRITE_QUORUM_FAILED ";
         }
-    
+
         ans += to_string(okCount) + "/" + to_string(WRITE_QUORUM) + "\"";
         ans += "}";
-    
+
         return ans;
     }
 
