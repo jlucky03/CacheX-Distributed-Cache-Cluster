@@ -1,283 +1,393 @@
-# CacheX: Distributed Cache Cluster Simulator
+<!--- CacheX GitHub README -->
 
-A production-inspired distributed caching system built with C++, Node.js, React, Docker, and Prometheus featuring consistent hashing, replication, quorum-based reads/writes, failover recovery, WAL persistence, dynamic node membership, and real-time observability dashboards.
+# CacheX
 
-## Why This Project?
+🚀 A distributed cache cluster simulator inspired by Redis Cluster and DynamoDB, featuring consistent hashing, replication, quorum protocols, failover recovery, WAL persistence, and real-time observability.
 
-Modern distributed systems such as Redis Cluster, DynamoDB, Cassandra, and Memcached rely on concepts like partitioning, replication, failover, and observability.
+<p align="center">
+  <img src="docs/screenshots/dashboard-overview.png" alt="CacheX Architecture Banner" width="820" />
+</p>
 
-CacheX was built to simulate these concepts end-to-end while providing a visual dashboard for monitoring cluster behavior in real time.
+<p align="center">
+  <strong>CacheX</strong> is a production-inspired distributed cache cluster simulator built with C++, Node.js, React, Docker, and Prometheus.
+</p>
 
-## Architecture
+<p align="center">
+  <em>Simulate consistent hashing, replication, quorum protocols, automatic failover, WAL persistence, and real-time observability.</em>
+</p>
 
-```mermaid
-flowchart TD
+<p align="center">
+  <a href="#license"><img src="https://img.shields.io/badge/License-MIT-blue.svg" alt="License" /></a>
+  <img src="https://img.shields.io/badge/C%2B%2B-Modern-blue?logo=c%2B%2B" alt="C++" />
+  <img src="https://img.shields.io/badge/React-React-blue?logo=react" alt="React" />
+  <img src="https://img.shields.io/badge/Node.js-LTS-green?logo=node.js" alt="Node.js" />
+  <img src="https://img.shields.io/badge/Docker-Docker-blue?logo=docker" alt="Docker" />
+  <img src="https://img.shields.io/badge/Prometheus-Monitoring-orange?logo=prometheus" alt="Prometheus" />
+  <img src="https://img.shields.io/badge/Express-API-grey?logo=express" alt="Express" />
+  <img src="https://img.shields.io/badge/Recharts-Charts-red?logo=recharts" alt="Recharts" />
+</p>
 
-UI[React Dashboard]
-API[Express API]
-COORD[Coordinator Server]
+---
 
-N1[Cache Node 1]
-N2[Cache Node 2]
-N3[Cache Node 3]
+## Table of Contents
 
-N4[Node 4 Optional]
-N5[Node 5 Optional]
+- [Overview](#overview)
+- [Features](#features)
+- [Architecture](#architecture)
+- [Dashboard Overview](#dashboard-overview)
+- [Project Highlights](#project-highlights)
+- [Screenshot Gallery](#screenshot-gallery)
+- [System Design Deep Dive](#system-design-deep-dive)
+- [Quick Start](#quick-start)
+- [Project Structure](#project-structure)
+- [Resume Impact](#resume-impact)
+- [Future Roadmap](#future-roadmap)
+- [License](#license)
 
-UI --> API
-API --> COORD
+---
 
-COORD --> N1
-COORD --> N2
-COORD --> N3
+## Overview
 
-COORD -. Dynamic Join .-> N4
-COORD -. Dynamic Join .-> N5
+CacheX is a distributed caching simulator designed to demonstrate real-world cluster behavior in a fully containerized environment. It combines:
 
-N1 <--> N2
-N2 <--> N3
-N3 <--> N1
-```
+- A **C++ cache engine** with WAL persistence and replication.
+- A **Node.js + Express backend API** for control plane operations.
+- A **React dashboard** for live metrics, routing, and failover visualization.
+- **Docker Compose orchestration** for local cluster simulation.
+- **Prometheus monitoring** for observability.
+
+CacheX models a cache cluster with consistent hashing, primary/replica distribution, quorum-based read/write behavior, automatic failover, dynamic membership, and real-time analytics.
+
+---
+
+## System Stats
+
+| Capability | Value |
+|------------|--------|
+| Active Nodes | 3 |
+| Maximum Nodes | 5 |
+| Replication Factor | 2 |
+| Write Quorum | 2 |
+| Read Quorum | 1 |
+| Transport | TCP Sockets |
+| Monitoring | Prometheus |
+| Deployment | Docker Compose |
 
 ## Features
 
-### Distributed Systems
+### Core cluster capabilities
 
-- Consistent Hashing
-- Primary + Replica architecture
-- Replication Factor = 2
-- Write Quorum = 2
-- Read Quorum = 1
-- Dynamic Node Join
-- Dynamic Node Removal
-- Automatic Failover
-- Request Routing
-- Key Rebalancing
+| Category | Feature | Why it matters |
+| --- | --- | --- |
+| 🔷 Distributed Systems | Consistent Hashing | Minimizes key movement during scaling and node changes. |
+| 🔁 Replication | Primary + Replica architecture | Ensures redundancy and availability. |
+| 📐 Quorum | Write Quorum = 2 | Enforces reliable writes across primary and replica. |
+| 📘 Quorum | Read Quorum = 1 | Enables fast reads while preserving safety under failure. |
+| ⚙️ Membership | Dynamic Node Join / Remove | Supports runtime cluster resizing and rebalancing. |
+| 🚨 Fault Tolerance | Automatic Failover | Promotes replica nodes automatically when primaries fail. |
 
-### Cache Engine
+### Cache engine
 
-- LRU Eviction
-- TTL Expiration
-- Hot Key Detection
-- Cluster Clear
-- Load Testing
+| Category | Feature | Why it matters |
+| --- | --- | --- |
+| 🧠 Eviction | LRU Eviction | Keeps working set hot and bounded in memory. |
+| ⏱️ Expiration | TTL support | Automatically expires stale cached entries. |
+| 🔥 Hot Keys | Hot Key Detection | Tracks frequently accessed entries for analytics. |
+| 🧹 Management | Cluster Clear | Resets cache state for testing and recovery. |
+| 🧪 Load | Load Testing | Generates traffic to validate cluster behavior. |
 
-### Reliability
+### Reliability & observability
 
-- WAL Logging
-- WAL Recovery
-- Replica Promotion
-- Node Health Monitoring
+| Category | Feature | Why it matters |
+| --- | --- | --- |
+| 📝 Persistence | Write Ahead Log (WAL) | Enables recovery after crashes or restarts. |
+| ♻️ Recovery | WAL Replay | Restores cache state from durable log entries. |
+| 🔁 Promotion | Replica Promotion | Keeps continuity when nodes fail. |
+| 📊 Monitoring | Prometheus metrics | Provides visibility into performance and health. |
+| 📈 Visualization | Real-time dashboard | Shows request routing, latency, failover, and health trends. |
 
-### Observability
+---
 
-- Real-time Dashboard
-- Live Event Timeline
-- Request Routing Visualization
-- Failover Visualization
-- Requests/sec Trend
-- Hit Rate Trend
-- Node Utilization
-- Prometheus Metrics
+## Architecture
+
+> **System topology**: CacheX is split into a dashboard UI, an API layer, a coordinator process, and distributed cache nodes.
+
+```mermaid
+flowchart TD
+  UI[React Dashboard]
+  API[Express Backend]
+  COORD[Coordinator Server]
+
+  N1[Cache Node 1]
+  N2[Cache Node 2]
+  N3[Cache Node 3]
+
+  N4[Node 4 Optional]
+  N5[Node 5 Optional]
+
+  UI --> API
+  API --> COORD
+
+  COORD --> N1
+  COORD --> N2
+  COORD --> N3
+
+  COORD -. Dynamic Join .-> N4
+  COORD -. Dynamic Join .-> N5
+
+  N1 <--> N2
+  N2 <--> N3
+  N3 <--> N1
+```
+
+> The coordinator directs traffic, maintains the hash ring, and manages node state while the UI and API handle observability and control.
+
+### Request flow
+
+```mermaid
+sequenceDiagram
+  participant C as Client
+  participant O as Coordinator
+  participant P as Primary Node
+  participant R as Replica Node
+
+  C->>O: SET user1 lucky
+  O->>P: Write
+  O->>R: Replicate
+  P-->>O: ACK
+  R-->>O: ACK
+  O-->>C: Success
+
+  C->>O: GET user1
+  O->>P: Read
+  alt Primary Alive
+    P-->>O: Value
+    O-->>C: Value
+  else Primary Down
+    O->>R: Read
+    R-->>O: Value
+    O-->>C: Value
+  end
+```
+
+> These diagrams highlight the core flow of set/get operations and the failover path when the primary node is unreachable.
+
+---
 
 ## Dashboard Overview
 
-![Dashboard](docs/screenshots/dashboard-overview.png)
+CacheX includes a dashboard designed for operators and engineers:
+
+- **Cluster Health** and **request metrics**.
+- Visualized **key ownership** and **routing decisions**.
+- Live **event timeline** for node joins, failures, promotions, and recovery.
+- Metrics for **hit rate**, **request throughput**, and **node utilization**.
+- Support for **synthetic traffic generation** and **load testing**.
+
+The UI demonstrates how distributed cache concepts behave in real time and makes cluster behavior easy to inspect.
 
 ---
 
-## Dynamic Node Join
+## Project Highlights
 
-![Node Join](docs/screenshots/node-join.png)
+> **Key project learning outcomes and engineering impact.**
 
----
-
-## Request Routing
-
-![Routing](docs/screenshots/request-routing.png)
-
----
-
-## Cluster Events
-
-![Events](docs/screenshots/cluster-events.png)
+| Highlight | Description |
+| --- | --- |
+| 🧭 **Consistent Hashing** | Efficiently distributes keys across nodes for balanced ownership. |
+| 🔁 **Replication & Quorum** | Ensures durability and availability using primary/replica placement. |
+| 🛡️ **Automatic Failover** | Promotes replicas and continues serving requests when primaries fail. |
+| 📝 **WAL Recovery** | Replays write-ahead logs to restore cache state after restarts. |
+| 🔄 **Dynamic Node Membership** | Adds and removes nodes with hash ring rebalancing. |
+| 📊 **Real-Time Observability** | Captures metrics, timeline events, and routing state in a live dashboard. |
 
 ---
 
-## Hot Keys
+## Screenshot Gallery
 
-![Hot Keys](docs/screenshots/hot-keys.png)
+### Cluster and Metrics
+
+| Dashboard Overview | Node Join |
+| --- | --- |
+| ![Dashboard Overview](docs/screenshots/dashboard-overview.png) | ![Node Join](docs/screenshots/node-join.png) |
+| Live cluster metrics and topology state. | Dynamic membership with node join events. |
+
+### Routing and Events
+
+| Request Routing & Failover | Cluster Events |
+| --- | --- |
+| ![Request Routing & Failover](docs/screenshots/request_routing_failover.png) | ![Cluster Events](docs/screenshots/cluster-events.png) |
+| Visualizes request paths and failover handling. | Tracks events such as promotions and recoveries. |
+
+### Hot Keys and Load Testing
+
+| Hot Keys | Load Testing |
+| --- | --- |
+| ![Hot Keys](docs/screenshots/hot-keys.png) | ![Load Testing](docs/screenshots/load-testing.png) |
+| Highlights frequently accessed keys and traffic patterns. | Simulates cluster load for performance validation. |
+
+### Observability Charts
+
+| Charts |
+| --- |
+| ![Charts](docs/screenshots/charts.png) |
+| Time-series analytics for hit rate, throughput, and node metrics. |
 
 ---
 
-## Load Testing
+## System Design Deep Dive
 
-![Load Test](docs/screenshots/load-testing.png)
+### Consistent Hashing
+
+CacheX uses consistent hashing to assign keys across the active node ring. When nodes join or leave, only a small subset of keys must move, which reduces churn and preserves cache locality.
+
+### Replication
+
+Every key is stored on a primary node and a replica node. This dual-copy design provides redundancy while still enabling fast read and write operations.
+
+### Quorum Reads/Writes
+
+- **Write path:** Client → Coordinator → Primary + Replica.
+- **Write quorum:** at least 2 acknowledgements are required.
+- **Read path:** Client → Coordinator → Primary by default.
+- **Read quorum:** 1 successful read is enough, while the coordinator can fall back to the replica if the primary fails.
+
+This quorum strategy balances durability and availability in a simple, resilient cache cluster.
+
+### Failover
+
+When a primary node becomes unreachable, the coordinator detects the failure and promotes the replica to a serving role. Requests continue uninterrupted and the cluster maintains availability while recovery procedures execute.
+
+### WAL Recovery
+
+Write Ahead Logging records every mutation before the cluster acknowledges success. On restart, CacheX replays the WAL to restore dataset state, ensuring that cache entries survive process restarts and crash recovery.
+
+### Rebalancing
+
+Dynamic node membership is supported through hash ring updates and ownership migration. When new nodes join or existing nodes leave, CacheX rebalances key placement to maintain even distribution and minimize impact.
 
 ---
 
-## Metrics & Charts
-
-![Charts](docs/screenshots/charts.png)
-
-## Tech Stack
-
-| Layer | Technology |
-|---------|------------|
-| Cache Nodes | C++ |
-| Networking | TCP Sockets |
-| Routing | Consistent Hashing |
-| Persistence | WAL |
-| API Layer | Node.js + Express |
-| Frontend | React + Vite |
-| Charts | Recharts |
-| Containerization | Docker |
-| Monitoring | Prometheus |
-| CI/CD | GitHub Actions |
-
-## Consistent Hashing
-
-CacheX uses consistent hashing to distribute keys across cache nodes.
-
-Benefits:
-
-- Minimal key movement during scaling
-- Better load distribution
-- Faster node addition/removal
-- Industry-standard partitioning strategy
-
-When a node joins or leaves, only a subset of keys need to be migrated.
-
-## Replication and Quorum
-
-Each key is stored on:
-
-- Primary Node
-- Replica Node
-
-Replication Factor = 2
-
-### Write Path
-
-Client -> Coordinator -> Primary + Replica
-
-Write succeeds when:
-
-Write Quorum = 2
-
-### Read Path
-
-Client -> Coordinator -> Primary
-
-If Primary is unavailable:
-
-Client -> Replica
-
-Read Quorum = 1
-
-## Automatic Failover
-
-If a primary node becomes unavailable:
-
-1. Coordinator detects failure
-2. Replica becomes serving node
-3. Requests continue without interruption
-4. Event timeline records failover
-
-This behavior is visualized in the dashboard through the Failover Visualization panel.
-
-## Dynamic Node Membership
-
-The cluster supports:
-
-- ADD_NODE
-- REMOVE_NODE
-
-New nodes are dynamically inserted into the hash ring.
-
-Current implementation supports:
-
-Node1
-Node2
-Node3
-
-Optional Capacity Nodes:
-
-Node4
-Node5
-
-When a node joins:
-
-- Hash ring updates
-- Key ownership changes
-- Rebalancing occurs automatically
-
-## Dashboard Features
-
-### Overview
-- Cluster health
-- Requests
-- Hit rate
-- Recovery statistics
-
-### Node Monitoring
-- Status
-- Requests
-- Keys
-- Hit rate
-- Recovery count
-
-### Analytics
-- Hot keys
-- Request routing
-- Event timeline
-- Load testing
-
-### Observability
-- Requests/sec
-- Hit rate trends
-- Node utilization
-
-## Docker Setup
+## Quick Start
 
 ```bash
+git clone https://github.com/jlucky03/CacheX-Distributed-Cache-Cluster.git
+cd CacheX-Distributed-Cache-Cluster
 docker compose up -d --build
 ```
 
-Stop:
+### Run locally
 
 ```bash
-docker compose down
-```
-
-## Running Locally
-
-Backend
-
-```bash
+# Backend
 cd backend
 npm install
 npm start
-```
 
-Frontend
-
-```bash
+# Frontend
 cd frontend
 npm install
 npm run dev
 ```
 
-Coordinator
+### Run coordinator and cache nodes manually
 
 ```bash
-./coordinator
+# Start coordinator binary
+./cpp-core/coordinator_server
+
+# Start cache nodes
+./cpp-core/cache_node 5001
+./cpp-core/cache_node 5002
+./cpp-core/cache_node 5003
 ```
 
-Nodes
+### Stop cluster
 
 ```bash
-./cache_node 5001
-./cache_node 5002
-./cache_node 5003
+docker compose down
 ```
+
+---
+
+## Runtime Ports
+
+| Service | Port |
+|----------|------|
+| Frontend Dashboard | 5173 |
+| Backend API | 3000 |
+| Coordinator | 7000 |
+| Node1 | 5001 |
+| Node2 | 5002 |
+| Node3 | 5003 |
+| Node4 | 5004 |
+| Node5 | 5005 |
+
+## Feature Matrix
+
+| Feature | Status |
+|----------|---------|
+| Consistent Hashing | ✅ |
+| Replication | ✅ |
+| Quorum Reads/Writes | ✅ |
+| Automatic Failover | ✅ |
+| WAL Recovery | ✅ |
+| Dynamic Node Join | ✅ |
+| Dynamic Node Removal | ✅ |
+| Key Rebalancing | ✅ |
+| Prometheus Metrics | ✅ |
+| Docker Compose | ✅ |
+| GitHub Actions CI | ✅ |
+
+## Project Structure
+
+```text
+distributed-cache-cluster/
+├── backend/               # Express API and coordinator bridge
+│   ├── routes/
+│   ├── services/
+│   └── server.js
+├── frontend/              # React + Vite dashboard
+│   ├── src/
+│   ├── public/
+│   └── App.jsx
+├── cpp-core/              # Core coordinator and cache engine
+│   ├── cache/
+│   ├── coordinator/
+│   ├── wal/
+│   └── Dockerfiles/
+├── docs/                  # Documentation and screenshot assets
+│   └── screenshots/
+├── docker-compose.yml
+└── README.md
+```
+
+---
+
+## Resume Impact
+
+CacheX is an ideal portfolio project for showcasing distributed systems expertise because it combines:
+
+- **Real distributed architecture** with coordinator, cache nodes, and replication.
+- **Fault-tolerant behavior** with failover and replica promotion.
+- **Persistence mechanisms** via WAL and recovery replay.
+- **Observability tooling** with dashboards, metrics, and event timelines.
+- **Containerized deployment** using Docker Compose for reproducible local clusters.
+
+This project demonstrates practical experience in systems design, reliability engineering, and end-to-end observability.
+
+---
+
+## Future Roadmap
+
+- [ ] Raft Consensus
+- [ ] Kubernetes Deployment
+- [ ] Grafana Integration
+- [ ] Multi-Region Replication
+- [ ] Snapshot Recovery
+
+---
+
+## License
+
+CacheX is released under the [MIT License](LICENSE).
