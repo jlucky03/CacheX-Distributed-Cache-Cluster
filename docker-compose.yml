@@ -35,6 +35,15 @@ services:
     ports:
       - "5004:5004"
 
+  node5:
+    build:
+      context: ./cpp-core
+      dockerfile: Dockerfile.cache
+    container_name: node5
+    command: ["./cache_node", "5005"]
+    ports:
+      - "5005:5005"
+
   coordinator:
     build:
       context: ./cpp-core
