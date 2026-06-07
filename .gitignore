@@ -1,0 +1,17 @@
+node_modules/
+dist/
+build/
+.env
+
+frontend/node_modules/
+frontend/dist/
+
+backend/node_modules/
+
+*.log
+*.exe
+*.obj
+*.o
+*.dll
+
+.vscode/
