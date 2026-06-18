@@ -4,6 +4,7 @@ services:
       context: ./cpp-core
       dockerfile: Dockerfile.cache
     container_name: node1
+    restart: unless-stopped
     command: ["./cache_node", "5001"]
     ports:
       - "5001:5001"
@@ -13,6 +14,7 @@ services:
       context: ./cpp-core
       dockerfile: Dockerfile.cache
     container_name: node2
+    restart: unless-stopped
     command: ["./cache_node", "5002"]
     ports:
       - "5002:5002"
@@ -22,6 +24,7 @@ services:
       context: ./cpp-core
       dockerfile: Dockerfile.cache
     container_name: node3
+    restart: unless-stopped
     command: ["./cache_node", "5003"]
     ports:
       - "5003:5003"
@@ -31,6 +34,7 @@ services:
       context: ./cpp-core
       dockerfile: Dockerfile.cache
     container_name: node4
+    restart: unless-stopped
     command: ["./cache_node", "5004"]
     ports:
       - "5004:5004"
@@ -40,6 +44,7 @@ services:
       context: ./cpp-core
       dockerfile: Dockerfile.cache
     container_name: node5
+    restart: unless-stopped
     command: ["./cache_node", "5005"]
     ports:
       - "5005:5005"
@@ -49,6 +54,7 @@ services:
       context: ./cpp-core
       dockerfile: Dockerfile.coordinator
     container_name: coordinator
+    restart: unless-stopped
     ports:
       - "7000:7000"
     depends_on:
@@ -61,6 +67,7 @@ services:
       context: ./backend
       dockerfile: Dockerfile
     container_name: backend
+    restart: unless-stopped
     ports:
       - "3000:3000"
     depends_on:
@@ -68,7 +75,7 @@ services:
     environment:
       COORDINATOR_HOST: coordinator
     healthcheck:
-      test: ["CMD", "node", "-e", "fetch('http://localhost:3000/metrics').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      test: ["CMD", "node", "-e", "fetch('http://localhost:3000/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
       interval: 30s
       timeout: 5s
       retries: 3
@@ -79,6 +86,7 @@ services:
       context: ./frontend
       dockerfile: Dockerfile
     container_name: frontend
+    restart: unless-stopped
     ports:
       - "5173:5173"
     depends_on:

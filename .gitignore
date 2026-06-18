@@ -1,17 +1,29 @@
+# Dependencies
 node_modules/
+backend/node_modules/
+frontend/node_modules/
+
+# Build outputs
 dist/
 build/
-.env
+cpp-core/build/
+CMakeFiles/
+CMakeCache.txt
 
-frontend/node_modules/
-frontend/dist/
-
-backend/node_modules/
-
+# Runtime logs / WAL
 *.log
+node*.log
+
+# Binaries
 *.exe
-*.obj
 *.o
+*.obj
 *.dll
 
-.vscode/
+# Env
+.env
+.env.local
+
+# OS files
+desktop.ini
+.DS_Store

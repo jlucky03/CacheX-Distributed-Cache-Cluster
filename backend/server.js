@@ -135,6 +135,27 @@ app.get("/", (req, res) => {
   res.send("Distributed Cache API Running");
 });
 
+app.get("/health", async (req, res) => {
+  try {
+    await sendCommand("NODES");
+
+    res.json({
+      status: "ok",
+      backend: "UP",
+      coordinator: "UP",
+      timestamp: new Date().toISOString(),
+    });
+  } catch (err) {
+    res.status(503).json({
+      status: "degraded",
+      backend: "UP",
+      coordinator: "DOWN",
+      error: err.toString(),
+      timestamp: new Date().toISOString(),
+    });
+  }
+});
+
 app.post("/cache/set", async (req, res) => {
   const { key, value, ttl = 0 } = req.body;
   const result = await sendCommand(`SET ${key} ${value} ${ttl}`);
