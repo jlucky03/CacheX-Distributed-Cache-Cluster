@@ -43,10 +43,17 @@ class LRUCache {
         return false;
     }
 
-    void appendLog(string cmd) {
-        ofstream out(logFile, ios::app);
-        out << cmd << '\n';
+  void appendLog(string cmd) {
+    ofstream out(logFile, ios::app);
+
+    if (!out.is_open()) {
+        cerr << "Failed to open WAL file: " << logFile << endl;
+        return;
     }
+
+    out << cmd << '\n';
+    out.flush();
+}
 
     void setInternal(string key, string value, int ttl) {
         if (mp.count(key)) {

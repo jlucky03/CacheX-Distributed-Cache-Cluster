@@ -9,6 +9,8 @@ app.use(express.json());
 
 const events = [];
 
+let failoversTotal = 0;
+
 function addEvent(type, message) {
   events.unshift({
     time: new Date().toLocaleTimeString(),
@@ -106,12 +108,11 @@ function formatPrometheusMetrics(totals, activeNodes) {
       value: totals.keys,
     },
     {
-      name: "failovers_total",
-      type: "counter",
-      help: "Total failover GET responses served by replica",
-      // TODO: expose from coordinator stats when failover counting is available
-      value: 0,
-    },
+  name: "failovers_total",
+  type: "counter",
+  help: "Total failover GET responses served by replica",
+  value: failoversTotal,
+},
     {
       name: "active_nodes",
       type: "gauge",
@@ -154,11 +155,13 @@ app.get("/cache/get/:key", async (req, res) => {
     const parsed = JSON.parse(result);
 
     if (parsed.source === "REPLICA_FAILOVER") {
-      addEvent(
-        "FAILOVER",
-        `${req.params.key}: ${parsed.originalPrimary} failed, served by ${parsed.servedBy}`
-      );
-    } else if (parsed.source === "PRIMARY") {
+  failoversTotal++;
+
+  addEvent(
+    "FAILOVER",
+    `${req.params.key}: ${parsed.originalPrimary} failed, served by ${parsed.servedBy}`
+  );
+} else if (parsed.source === "PRIMARY") {
       addEvent("GET", `${req.params.key} served by primary ${parsed.servedBy}`);
     } else if (parsed.source === "REPLICA") {
       addEvent("GET", `${req.params.key} served by replica ${parsed.servedBy}`);
@@ -225,6 +228,23 @@ app.post("/cluster/command", async (req, res) => {
   }
 
   const trimmedCommand = command.trim();
+  const allowedCommands = [
+  "ADD_NODE",
+  "REMOVE_NODE",
+  "KILL",
+  "RECOVER",
+  "ROUTE",
+  "CLUSTER_CLEAR",
+  "CLUSTER_TOP_KEYS",
+];
+
+const commandName = trimmedCommand.split(/\s+/)[0];
+
+if (!allowedCommands.includes(commandName)) {
+  return res.status(400).json({
+    error: `Unsupported cluster command: ${commandName}`,
+  });
+}
 
   try {
     const result = await sendCommand(trimmedCommand);

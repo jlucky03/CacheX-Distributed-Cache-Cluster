@@ -30,6 +30,17 @@ vector<Node> allNodes = {
     {"Node3", "node3", 5003}
 };
 
+uint32_t stableHash(const string& s) {
+    uint32_t hash = 2166136261u;
+
+    for (unsigned char c : s) {
+        hash ^= c;
+        hash *= 16777619u;
+    }
+
+    return hash;
+}
+
 class HashRing {
     map<size_t, Node> ring;
     int virtualNodes;
@@ -39,9 +50,9 @@ public:
         virtualNodes = vnodes;
     }
 
-    size_t getHash(string s) {
-        return hash<string>{}(s);
-    }
+   size_t getHash(string s) {
+    return stableHash(s);
+}
 
     void addNode(Node node) {
         for (int i = 0; i < virtualNodes; i++) {

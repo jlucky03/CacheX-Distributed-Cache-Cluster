@@ -4,6 +4,13 @@
 
 🚀 A distributed cache cluster simulator inspired by Redis Cluster and DynamoDB, featuring consistent hashing, replication, quorum protocols, failover recovery, WAL persistence, and real-time observability.
 
+## Live Preview
+
+🔗 Frontend Preview: https://cachex-distributed-cache-cluster.vercel.app
+
+> Note: This preview shows the dashboard UI.  
+> The complete distributed cache cluster requires Docker Compose locally because it uses multiple C++ TCP services, a coordinator, and cache nodes.
+
 <p align="center">
   <img src="docs/screenshots/dashboard-overview.png" alt="CacheX Architecture Banner" width="820" />
 </p>
