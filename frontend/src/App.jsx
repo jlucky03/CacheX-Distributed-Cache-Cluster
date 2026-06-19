@@ -1,10 +1,8 @@
 import { useEffect, useState } from "react";
 import axios from "axios";
-import React from "react";
-import "./App.css";
-import ReactDOM from "react-dom/client";
 import { toast, ToastContainer } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
+import "./App.css";
 import {
   LineChart,
   Line,
@@ -16,7 +14,6 @@ import {
   Bar,
   ResponsiveContainer,
 } from "recharts";
-import "./App.css";
 import {
   LayoutDashboard,
   Server,
