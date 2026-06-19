@@ -292,7 +292,7 @@ int main(int argc, char* argv[]) {
         port = stoi(argv[1]);
     }
 
-    LRUCache cache(3, port);
+    LRUCache cache(50, port);
     cache.recoverFromLog();
 
     int serverSocket = socket(AF_INET, SOCK_STREAM, 0);

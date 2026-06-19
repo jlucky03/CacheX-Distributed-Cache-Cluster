@@ -641,7 +641,7 @@ string handleCommand(HashRing &ring, string command) {
 }
 
 int main() {
-    HashRing ring(100);
+   HashRing ring(500);
 
     for (auto &node : allNodes) {
         ring.addNode(node);
