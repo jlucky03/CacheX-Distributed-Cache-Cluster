@@ -21,6 +21,15 @@ function addEvent(type, message) {
   if (events.length > 50) events.pop();
 }
 
+function isSafeToken(value) {
+  return (
+    typeof value === "string" &&
+    value.trim().length > 0 &&
+    value.length <= 100 &&
+    !/\s/.test(value)
+  );
+}
+
 function parseStats(str) {
   if (str === "DOWN") return { status: "DOWN" };
 
@@ -158,6 +167,11 @@ app.get("/health", async (req, res) => {
 
 app.post("/cache/set", async (req, res) => {
   const { key, value, ttl = 0 } = req.body;
+  if (!isSafeToken(key) || !isSafeToken(value)) {
+  return res.status(400).json({
+    error: "key and value must be non-empty strings without spaces",
+  });
+}
   const result = await sendCommand(`SET ${key} ${value} ${ttl}`);
 
   addEvent("SET", `SET ${key} stored with ttl=${ttl}`);
@@ -170,6 +184,11 @@ app.post("/cache/set", async (req, res) => {
 });
 
 app.get("/cache/get/:key", async (req, res) => {
+  if (!isSafeToken(req.params.key)) {
+  return res.status(400).json({
+    error: "key must be a non-empty string without spaces",
+  });
+}
   const result = await sendCommand(`GET ${req.params.key}`);
 
   try {
@@ -200,6 +219,11 @@ app.get("/cache/get/:key", async (req, res) => {
 });
 
 app.delete("/cache/delete/:key", async (req, res) => {
+  if (!isSafeToken(req.params.key)) {
+  return res.status(400).json({
+    error: "key must be a non-empty string without spaces",
+  });
+}
   const result = await sendCommand(`DEL ${req.params.key}`);
   addEvent("DEL", `DEL ${req.params.key}`);
 
@@ -317,6 +341,11 @@ app.get("/metrics", async (req, res) => {
 });
 
 app.get("/routing/:key", async (req, res) => {
+  if (!isSafeToken(req.params.key)) {
+  return res.status(400).json({
+    error: "key must be a non-empty string without spaces",
+  });
+}
   const result = await sendCommand(`ROUTE ${req.params.key}`);
   res.json(JSON.parse(result));
 });

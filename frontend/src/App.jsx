@@ -1,5 +1,4 @@
 import { useEffect, useState } from "react";
-import axios from "axios";
 import { toast, ToastContainer } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
 import "./App.css";
@@ -23,7 +22,22 @@ import {
   ShieldCheck,
 } from "lucide-react";
 
-const API = import.meta.env.VITE_API_URL || "http://localhost:3000";
+import {
+  getClusterNodes,
+  getClusterStats,
+  getClusterEvents,
+  getTopKeys,
+  getRoutingInfo,
+  setCacheKey,
+  getCacheKey,
+  deleteCacheKey,
+  killClusterNode,
+  recoverClusterNode,
+  sendClusterCommand,
+  clearClusterData,
+  runClusterLoadTest,
+} from "./services/api";
+
 
 function App() {
   const [nodes, setNodes] = useState({});
@@ -113,10 +127,12 @@ function App() {
   };
 
   const fetchData = async () => {
-    const n = await axios.get(`${API}/cluster/nodes`);
-    const s = await axios.get(`${API}/cluster/stats`);
-    const e = await axios.get(`${API}/cluster/events`);
-    const t = await axios.get(`${API}/cluster/topkeys`);
+   const [n, s, e, t] = await Promise.all([
+  getClusterNodes(),
+  getClusterStats(),
+  getClusterEvents(),
+  getTopKeys(),
+]);
 
     setTopKeys(t.data);
     setNodes(n.data);
@@ -176,7 +192,7 @@ function App() {
   const fetchRoute = async () => {
     if (!key) return;
 
-    const res = await axios.get(`${API}/routing/${key}`);
+   const res = await getRoutingInfo(key);
     setRouteInfo(res.data);
   };
 
@@ -189,12 +205,11 @@ function App() {
     setRouteInfo(null);
     setFailoverInfo(null);
     setRouteFromGet(false);
-
-    const res = await axios.post(`${API}/cache/set`, {
-      key,
-      value,
-      ttl: Number(ttl),
-    });
+const res = await setCacheKey({
+  key,
+  value,
+  ttl: Number(ttl),
+});
 
     setResult(JSON.stringify(res.data, null, 2));
     addLocalEvent("SET", `SET ${key} stored with ttl=${ttl}`);
@@ -211,7 +226,7 @@ function App() {
     await fetchRoute();
     setRouteFromGet(true);
 
-    const res = await axios.get(`${API}/cache/get/${key}`);
+    const res = await getCacheKey(key);
 
     setResult(JSON.stringify(res.data, null, 2));
 
@@ -244,7 +259,7 @@ function App() {
       return;
     }
 
-    const res = await axios.delete(`${API}/cache/delete/${key}`);
+    const res = await deleteCacheKey(key);
 
     setResult(JSON.stringify(res.data, null, 2));
     addLocalEvent("DELETE", `DELETE ${key}`);
@@ -258,14 +273,14 @@ function App() {
   };
 
   const killNode = async (node) => {
-    await axios.post(`${API}/cluster/kill/${node}`);
+    await killClusterNode(node);
     addLocalEvent("NODE_DOWN", `${node} marked DOWN`);
     toast.error(`${node} killed`);
     fetchData();
   };
 
   const recoverNode = async (node) => {
-    await axios.post(`${API}/cluster/recover/${node}`);
+   await recoverClusterNode(node);
     addLocalEvent("NODE_RECOVERED", `${node} recovered`);
     toast.success(`${node} recovered`);
     fetchData();
@@ -290,9 +305,7 @@ function App() {
     try {
       const command = `ADD_NODE ${nextNode.name} ${nextNode.host} ${nextNode.port}`;
   
-      const res = await axios.post(`${API}/cluster/command`, {
-        command,
-      });
+     const res = await sendClusterCommand(command);
   
       const message = res.data?.result || "";
       const moved = extractMovedCount(message);
@@ -332,9 +345,7 @@ function App() {
     }
   
     try {
-      const res = await axios.post(`${API}/cluster/command`, {
-        command: `REMOVE_NODE ${target}`,
-      });
+      const res = await sendClusterCommand(`REMOVE_NODE ${target}`);
   
       const message = res.data?.result || "";
       const moved = extractMovedCount(message);
@@ -354,7 +365,7 @@ function App() {
   };
 
   const clearCluster = async () => {
-    await axios.post(`${API}/cluster/clear`);
+    await clearClusterData();
     setResult("Cluster cleared");
     setHistory([]);
     setRouteInfo(null);
@@ -373,9 +384,7 @@ function App() {
     setFailoverInfo(null);
     setRouteFromGet(false);
 
-    const res = await axios.post(`${API}/cluster/load-test`, {
-      count: Number(loadCount),
-    });
+    const res = await runClusterLoadTest(Number(loadCount));
 
     setLoadResult(res.data);
     setResult(JSON.stringify(res.data, null, 2));
