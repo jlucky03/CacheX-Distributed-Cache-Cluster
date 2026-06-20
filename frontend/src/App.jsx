@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { toast, ToastContainer } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
 import "./App.css";
+import SummaryCards from "./components/SummaryCards";
 import {
   mergeEvents,
   extractMovedCount,
@@ -419,43 +420,13 @@ const res = await setCacheKey({
             </div>
           </div>
 
-          <div className="summary-cards">
-            <div className="summary-card">
-              <h3>Cluster Health</h3>
-              <h1
-                className={
-                  healthScore >= 80
-                    ? "health-good"
-                    : healthScore >= 50
-                    ? "health-warn"
-                    : "health-bad"
-                }
-              >
-                {healthScore}%
-              </h1>
-            </div>
-
-            <div className="summary-card">
-              <h3>Total Keys</h3>
-              <h1>{totalKeys}</h1>
-            </div>
-
-            <div className="summary-card">
-              <h3>Total Requests</h3>
-              <h1>{totalRequests}</h1>
-            </div>
-
-            <div className="summary-card">
-              <h3>Hit Rate</h3>
-              <h1>{overallHitRate}%</h1>
-            </div>
-
-            <div className="summary-card">
-              <h3>Recovered</h3>
-              <h1>{totalRecovered}</h1>
-            </div>
-          </div>
-
+<SummaryCards
+  healthScore={healthScore}
+  totalKeys={totalKeys}
+  totalRequests={totalRequests}
+  overallHitRate={overallHitRate}
+  totalRecovered={totalRecovered}
+/>
           <section id="nodes">
             <h2>Node Status</h2>
 
