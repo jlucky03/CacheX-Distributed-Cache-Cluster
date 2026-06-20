@@ -4,6 +4,7 @@ import "react-toastify/dist/ReactToastify.css";
 import "./App.css";
 import NodeStatusSection from "./components/NodeStatusSection";
 import SummaryCards from "./components/SummaryCards";
+import Sidebar from "./components/Sidebar"; 
 import {
   mergeEvents,
   extractMovedCount,
@@ -20,14 +21,7 @@ import {
   Bar,
   ResponsiveContainer,
 } from "recharts";
-import {
-  LayoutDashboard,
-  Server,
-  Activity,
-  Terminal,
-  ScrollText,
-  ShieldCheck,
-} from "lucide-react";
+
 
 import {
   getClusterNodes,
@@ -392,23 +386,8 @@ const res = await setCacheKey({
     <>
       <ToastContainer position="top-right" />
       <div className="dashboard-layout">
-        <aside className="sidebar">
-          <div className="brand">
-            <ShieldCheck size={28} />
-            <div>
-              <h2>CacheX</h2>
-              <p>Cluster Monitor</p>
-            </div>
-          </div>
-
-          <nav>
-            <a href="#overview"><LayoutDashboard size={18} /> Overview</a>
-            <a href="#nodes"><Server size={18} /> Nodes</a>
-            <a href="#operations"><Terminal size={18} /> Operations</a>
-            <a href="#metrics"><Activity size={18} /> Metrics</a>
-            <a href="#events"><ScrollText size={18} /> Events</a>
-          </nav>
-        </aside>
+      
+      <Sidebar />
 
         <main className="app">
           <div id="overview" className="hero-header">
