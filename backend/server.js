@@ -1,31 +1,19 @@
 const express = require("express");
 const cors = require("cors");
 const { sendCommand } = require("./services/coordinatorClient");
-const { isSafeToken } = require("./utils/validators");
-const clusterRoutes = require("./routes/clusterRoutes");
+
 const cacheRoutes = require("./routes/cacheRoutes");
+const clusterRoutes = require("./routes/clusterRoutes");
 const routingRoutes = require("./routes/routingRoutes");
 const metricsRoutes = require("./routes/metricsRoutes");
-const { setMetricsFailoverCounter } = require("./controllers/metricsController");
+
 const { setFailoverCounter } = require("./controllers/cacheController");
-const {
-  parseStats,
-  aggregateClusterMetrics,
-  countActiveNodes,
-} = require("./utils/statsParser");
-const { formatPrometheusMetrics } = require("./utils/prometheus");
-const { addEvent, getEvents } = require("./utils/eventStore");
+const { setMetricsFailoverCounter } = require("./controllers/metricsController");
 
 const app = express();
 
 app.use(cors());
 app.use(express.json());
-
-app.use("/cache", cacheRoutes);
-app.use("/cluster", clusterRoutes);
-app.use("/routing", routingRoutes);
-app.use("/metrics", metricsRoutes);
-
 
 let failoversTotal = 0;
 
@@ -63,6 +51,11 @@ app.get("/health", async (req, res) => {
     });
   }
 });
+
+app.use("/cache", cacheRoutes);
+app.use("/cluster", clusterRoutes);
+app.use("/routing", routingRoutes);
+app.use("/metrics", metricsRoutes);
 
 app.listen(3000, "0.0.0.0", () => {
   console.log("API running on http://localhost:3000");
