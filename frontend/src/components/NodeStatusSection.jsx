@@ -1,3 +1,5 @@
+import { Server, CheckCircle, AlertCircle } from "lucide-react";
+
 export default function NodeStatusSection({
   nodes,
   stats,
@@ -18,8 +20,11 @@ export default function NodeStatusSection({
               key={node}
             >
               <div className="node-card-header">
-                <div>
-                  <h3>{node}</h3>
+                <div className="node-card-title">
+                  <div className="node-name-icon">
+                    <Server size={20} className="node-icon" />
+                    <h3>{node}</h3>
+                  </div>
                   <p>{status === "UP" ? "Healthy" : "Unavailable"}</p>
                 </div>
 
@@ -28,7 +33,12 @@ export default function NodeStatusSection({
                     status === "UP" ? "pill-up" : "pill-down"
                   }`}
                 >
-                  {status}
+                  {status === "UP" ? (
+                    <CheckCircle size={14} className="status-icon" />
+                  ) : (
+                    <AlertCircle size={14} className="status-icon" />
+                  )}
+                  <span className="status-text">{status}</span>
                 </span>
               </div>
 
@@ -55,12 +65,12 @@ export default function NodeStatusSection({
               </div>
 
               <div className="node-actions">
-                <button className="danger-btn" onClick={() => onKillNode(node)}>
+                <button className="danger-btn node-action-btn" onClick={() => onKillNode(node)}>
                   Kill
                 </button>
 
                 <button
-                  className="success-btn"
+                  className="success-btn node-action-btn"
                   onClick={() => onRecoverNode(node)}
                 >
                   Recover
