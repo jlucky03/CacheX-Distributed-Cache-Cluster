@@ -13,10 +13,11 @@ export default function NodeStatusSection({
       <div className="node-grid">
         {Object.entries(nodes).map(([node, status]) => {
           const nodeStats = stats[node] || {};
+          const isUp = status === "UP";
 
           return (
             <div
-              className={`node-card ${status === "UP" ? "node-up" : "node-down"}`}
+              className={`node-card ${isUp ? "node-up" : "node-down"}`}
               key={node}
             >
               <div className="node-card-header">
@@ -25,15 +26,11 @@ export default function NodeStatusSection({
                     <Server size={20} className="node-icon" />
                     <h3>{node}</h3>
                   </div>
-                  <p>{status === "UP" ? "Healthy" : "Unavailable"}</p>
+                  <p>{isUp ? "Healthy" : "Unavailable"}</p>
                 </div>
 
-                <span
-                  className={`status-pill ${
-                    status === "UP" ? "pill-up" : "pill-down"
-                  }`}
-                >
-                  {status === "UP" ? (
+                <span className={`status-pill ${isUp ? "pill-up" : "pill-down"}`}>
+                  {isUp ? (
                     <CheckCircle size={14} className="status-icon" />
                   ) : (
                     <AlertCircle size={14} className="status-icon" />
@@ -65,13 +62,20 @@ export default function NodeStatusSection({
               </div>
 
               <div className="node-actions">
-                <button className="danger-btn node-action-btn" onClick={() => onKillNode(node)}>
+                {/* SDE-1 Guardrail: Disable button if node is already down to prevent pipeline flood */}
+                <button 
+                  className="danger-btn node-action-btn" 
+                  onClick={() => onKillNode(node)}
+                  disabled={!isUp}
+                >
                   Kill
                 </button>
 
+                {/* SDE-1 Guardrail: Disable button if node is already up */}
                 <button
                   className="success-btn node-action-btn"
                   onClick={() => onRecoverNode(node)}
+                  disabled={isUp}
                 >
                   Recover
                 </button>

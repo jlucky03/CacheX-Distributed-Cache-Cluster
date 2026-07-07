@@ -1,16 +1,44 @@
-export const mergeEvents = (serverEvents, localEvents) => {
-  const combined = [...localEvents, ...serverEvents];
+// Helper utility to turn "hh:mm:ss AM/PM" into a raw sortable timestamp number
+const parseTimeToMs = (timeStr) => {
+  if (!timeStr) return 0;
+  const parts = timeStr.split(" ");
+  const time = parts[0];
+  const modifier = parts[1];
+  
+  let [hours, minutes, seconds] = time.split(":").map(Number);
+  
+  if (modifier === "PM" && hours < 12) hours += 12;
+  if (modifier === "AM" && hours === 12) hours = 0;
+  
+  const d = new Date();
+  d.setHours(hours, minutes, seconds, 0);
+  return d.getTime();
+};
+
+export const mergeEvents = (serverEvents = [], localEvents = []) => {
+  const hasBeenClearedLocally = localEvents.some(e => e.type === "CLEAR");
+  const activeServerEvents = hasBeenClearedLocally ? [] : serverEvents;
+
+  // Normalize incoming properties so they uniformly map to timestamps
+  const normalizedServer = activeServerEvents.map(e => ({
+    timestamp: e.timestamp || Date.now(),
+    type: e.type,
+    message: e.message
+  }));
+
+  const combined = [...localEvents, ...normalizedServer];
   const seen = new Set();
 
   return combined
     .filter((event) => {
-      const id = `${event.time}-${event.type}-${event.message}`;
-
+      // Unique deduplication token configuration
+      const id = `${event.timestamp}-${event.type}-${event.message}`;
       if (seen.has(id)) return false;
-
       seen.add(id);
       return true;
     })
+    // Sort cleanly using pure numbers (highest timestamp = newest = top)
+    .sort((a, b) => b.timestamp - a.timestamp)
     .slice(0, 60);
 };
 

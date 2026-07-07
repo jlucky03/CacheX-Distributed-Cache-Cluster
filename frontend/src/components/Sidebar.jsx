@@ -1,6 +1,6 @@
+import { NavLink } from "react-router-dom";
 import {
   LayoutDashboard,
-  Server,
   Activity,
   Terminal,
   ScrollText,
@@ -20,25 +20,21 @@ export default function Sidebar() {
       </div>
 
       <nav>
-        <a href="#overview">
+        <NavLink to="/dashboard" className={({ isActive }) => (isActive ? "active" : "") }>
           <LayoutDashboard size={18} /> Overview
-        </a>
+        </NavLink>
 
-        <a href="#nodes">
-          <Server size={18} /> Nodes
-        </a>
-
-        <a href="#operations">
+        <NavLink to="/operations" className={({ isActive }) => (isActive ? "active" : "") }>
           <Terminal size={18} /> Operations
-        </a>
+        </NavLink>
 
-        <a href="#metrics">
+        <NavLink to="/metrics" className={({ isActive }) => (isActive ? "active" : "") }>
           <Activity size={18} /> Metrics
-        </a>
+        </NavLink>
 
-        <a href="#events">
+        <NavLink to="/events" className={({ isActive }) => (isActive ? "active" : "") }>
           <ScrollText size={18} /> Events
-        </a>
+        </NavLink>
       </nav>
     </aside>
   );
