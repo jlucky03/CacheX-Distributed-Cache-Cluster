@@ -2,28 +2,8 @@
 node_modules/
 backend/node_modules/
 frontend/node_modules/
-
-# Build outputs
-dist/
-build/
-cpp-core/build/
-CMakeFiles/
-CMakeCache.txt
-
-# Runtime logs / WAL
-*.log
-node*.log
-
-# Binaries
-*.exe
-*.o
-*.obj
-*.dll
-
-# Env
+node_modules/
 .env
-.env.local
-
-# OS files
-desktop.ini
+*.log
+dist/
 .DS_Store

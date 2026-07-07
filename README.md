@@ -197,12 +197,12 @@ The UI demonstrates how distributed cache concepts behave in real time and makes
 
 | Highlight | Description |
 | --- | --- |
-| 🧭 **Consistent Hashing** | Efficiently distributes keys across nodes for balanced ownership. |
-| 🔁 **Replication & Quorum** | Ensures durability and availability using primary/replica placement. |
-| 🛡️ **Automatic Failover** | Promotes replicas and continues serving requests when primaries fail. |
-| 📝 **WAL Recovery** | Replays write-ahead logs to restore cache state after restarts. |
-| 🔄 **Dynamic Node Membership** | Adds and removes nodes with hash ring rebalancing. |
-| 📊 **Real-Time Observability** | Captures metrics, timeline events, and routing state in a live dashboard. |
+| 🧭 **Consistent Hashing** | Distributes keys uniformly across an active node ring with 500 virtual nodes per instance to minimize data migration during cluster resizing. |
+| 🔁 **Replication & Quorum** | Enforces data durability and strong consistency by requiring Write Quorums ($W=2$) and Read Quorums ($R=1$) over replica pairs. |
+| ⚡ **Persistent TCP Pooling** | Optimized the Node.js API to maintain long-lived multiplexed connections to the C++ core, eliminating socket connection overhead and maximizing throughput. |
+| 🛡️ **Automatic Failover** | Detects primary node faults dynamically and shifts traffic seamlessly to backup replicas without causing transaction drops. |
+| 📝 **WAL Recovery** | Features a self-healing C++ playback engine that parses disk write-ahead logs line-by-line to rebuild in-memory states after an engine crash. |
+| 📊 **Real-Time Observability** | Leverages a timezone-agnostic Unix epoch event store to pipe throughput vectors, hit rates, and timeline data to a live monitoring dashboard. |
 
 ---
 
@@ -346,25 +346,26 @@ docker compose down
 
 ```text
 distributed-cache-cluster/
-├── backend/               # Express API and coordinator bridge
+├── backend/               # Express API, persistent connection queue, and metrics parser
 │   ├── routes/
-│   ├── services/
+│   ├── services/          # coordinatorClient.js persistent TCP channel pool
 │   └── server.js
-├── frontend/              # React + Vite dashboard
+├── frontend/              # React 18 + Vite monitoring console
 │   ├── src/
-│   ├── public/
-│   └── App.jsx
-├── cpp-core/              # Core coordinator and cache engine
-│   ├── cache/
-│   ├── coordinator/
-│   ├── wal/
-│   └── Dockerfiles/
-├── docs/                  # Documentation and screenshot assets
-│   └── screenshots/
+│   │   ├── components/    # Sidebar, LoadingSkeletons, NodeStatusSection
+│   │   ├── pages/         # OverviewPage, OperationsPage, MetricsPage, EventsPage
+│   │   ├── utils/         # metrics.js (analytics math), clusterUtils.js (deduplication)
+│   │   ├── main.jsx       # Root Router entry point
+│   │   └── Layout.jsx     # Global data fetching manager and context provider
+│   └── index.css
+├── cpp-core/              # High-performance storage nodes & cluster router
+│   ├── cache-node/        # server_docker.cpp (LRU memory core, file logs, streaming TCP loop)
+│   ├── coordinator_server.cpp # Consistent hash ring core & quorum driver
+│   ├── load_test.cpp     # Optimized native Winsock benchmarking script
+│   └── CMakeLists.txt
 ├── docker-compose.yml
 └── README.md
 ```
-
 ---
 
 ## Resume Impact
