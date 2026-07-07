@@ -39,26 +39,23 @@ class LRUCache {
             expiredKeys++;
             return true;
         }
-
         return false;
     }
 
-  void appendLog(string cmd) {
-    ofstream out(logFile, ios::app);
-
-    if (!out.is_open()) {
-        cerr << "Failed to open WAL file: " << logFile << endl;
-        return;
+    void appendLog(string cmd) {
+        ofstream out(logFile, ios::app);
+        if (!out.is_open()) {
+            cerr << "Failed to open WAL file: " << logFile << endl;
+            return;
+        }
+        out << cmd << '\n';
+        out.flush();
     }
-
-    out << cmd << '\n';
-    out.flush();
-}
 
     void setInternal(string key, string value, int ttl) {
         if (mp.count(key)) {
             dll.erase(mp[key]);
-        } else if (dll.size() == cap) {
+        } else if ((int)dll.size() == cap) {
             auto last = dll.back();
             mp.erase(last.first);
             expiry.erase(last.first);
@@ -74,7 +71,6 @@ class LRUCache {
 
     void delInternal(string key) {
         if (!mp.count(key)) return;
-
         dll.erase(mp[key]);
         mp.erase(key);
         expiry.erase(key);
@@ -91,7 +87,6 @@ public:
         if (!in.is_open()) return;
 
         string line;
-
         while (getline(in, line)) {
             stringstream ss(line);
             string cmd;
@@ -110,7 +105,6 @@ public:
                 recoveredCommands++;
             }
         }
-
         cout << "Recovered " << recoveredCommands << " commands from WAL\n";
     }
 
@@ -140,7 +134,7 @@ public:
     string setKey(string key, string value, int ttl) {
         if (mp.count(key)) {
             dll.erase(mp[key]);
-        } else if (dll.size() == cap) {
+        } else if ((int)dll.size() == cap) {
             auto last = dll.back();
             mp.erase(last.first);
             expiry.erase(last.first);
@@ -155,7 +149,6 @@ public:
         else expiry.erase(key);
 
         appendLog("SET " + key + " " + value + " " + to_string(ttl));
-
         return "OK";
     }
 
@@ -188,7 +181,6 @@ public:
         expiry.erase(key);
 
         appendLog("DEL " + key);
-
         return "DELETED";
     }
 
@@ -204,7 +196,6 @@ public:
 
     string topKeys() {
         vector<pair<int, string>> v;
-
         for (auto &p : keyHits) {
             v.push_back({p.second, p.first});
         }
@@ -215,9 +206,7 @@ public:
         int lim = min(5, (int)v.size());
 
         for (int i = 0; i < lim; i++) {
-            ans += "{\"key\":\"" + v[i].second +
-                   "\",\"hits\":" + to_string(v[i].first) + "}";
-
+            ans += "{\"key\":\"" + v[i].second + "\",\"hits\":" + to_string(v[i].first) + "}";
             if (i != lim - 1) ans += ",";
         }
 
@@ -227,20 +216,17 @@ public:
 
     string dumpKeys() {
         vector<string> keys;
-    
         for (auto &p : dll) {
             keys.push_back(p.first);
         }
-    
+
         string ans = "";
-    
         for (string &key : keys) {
             if (!mp.count(key) || isExpired(key)) continue;
-    
             string value = mp[key]->second;
             ans += "KEY " + key + " " + value + "\n";
         }
-    
+
         ans += "END";
         return ans;
     }
@@ -277,9 +263,7 @@ string process(LRUCache &cache, string input) {
     }
 
     if (cmd == "STATS") return cache.stats();
-
     if (cmd == "TOP_KEYS") return cache.topKeys();
-
     if (cmd == "DUMP_KEYS") return cache.dumpKeys();
 
     return "INVALID_COMMAND";
@@ -287,7 +271,6 @@ string process(LRUCache &cache, string input) {
 
 int main(int argc, char* argv[]) {
     int port = 5001;
-
     if (argc >= 2) {
         port = stoi(argv[1]);
     }
@@ -305,29 +288,37 @@ int main(int argc, char* argv[]) {
     serverAddr.sin_addr.s_addr = INADDR_ANY;
     serverAddr.sin_port = htons(port);
 
-    bind(serverSocket, (sockaddr*)&serverAddr, sizeof(serverAddr));
+    if (bind(serverSocket, (sockaddr*)&serverAddr, sizeof(serverAddr)) < 0) {
+        cerr << "Failed to bind cache node on port " << port << endl;
+        return 1;
+    }
     listen(serverSocket, 20);
 
     cout << "Cache Server listening on port " << port << "...\n";
-    cout << "WAL file: node" << port << ".log\n";
 
     while (true) {
         int clientSocket = accept(serverSocket, nullptr, nullptr);
-
         if (clientSocket < 0) continue;
 
-        char buffer[1024];
-        int bytes = recv(clientSocket, buffer, sizeof(buffer) - 1, 0);
+        string inputBuffer = "";
+        char tempBuffer[512];
+        bool connectionClosed = false;
 
-        if (bytes > 0) {
-            buffer[bytes] = '\0';
-
-            string input(buffer);
-            string response = process(cache, input);
-
-            send(clientSocket, response.c_str(), response.size(), 0);
+        while (true) {
+            int bytes = recv(clientSocket, tempBuffer, sizeof(tempBuffer) - 1, 0);
+            if (bytes <= 0) {
+                connectionClosed = true;
+                break;
+            }
+            tempBuffer[bytes] = '\0';
+            inputBuffer += tempBuffer;
+            if (!inputBuffer.empty()) break;
         }
 
+        if (!connectionClosed && !inputBuffer.empty()) {
+            string response = process(cache, inputBuffer);
+            send(clientSocket, response.c_str(), response.size(), 0);
+        }
         close(clientSocket);
     }
 
