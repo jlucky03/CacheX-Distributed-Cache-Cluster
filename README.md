@@ -8,7 +8,9 @@
 > The complete distributed cache cluster requires Docker Compose locally because it uses multiple C++ TCP services, a coordinator, and cache nodes.
 
 <p align="center">
-  <img src="docs/screenshots/dashboard-overview.png" alt="CacheX Architecture Banner" width="820" />
+  <a href="https://cachex-cluster.duckdns.org" target="_blank">
+    <img src="https://img.shields.io/badge/Live%20Demo-👉%20cachex--cluster.duckdns.org-brightgreen?style=for-the-badge&logo=opsgenie" alt="Live Demo" />
+  </a>
 </p>
 
 <p align="center">
@@ -29,6 +31,17 @@
   <img src="https://img.shields.io/badge/Express-API-grey?logo=express" alt="Express" />
   <img src="https://img.shields.io/badge/Recharts-Charts-red?logo=recharts" alt="Recharts" />
 </p>
+
+---
+
+---
+
+## 🌐 Live Deployment
+
+The system control plane is live and monitored here:
+🔗 **[https://cachex-cluster.duckdns.org](https://cachex-cluster.duckdns.org)**
+
+> **Note:** The cloud sandbox dashboard visualizes the active live cluster. Running heavy volumetric local benchmarks or massive node teardown cycles requires running the stack via the Docker Compose guide below.
 
 ---
 
@@ -345,7 +358,7 @@ docker compose down
 ## Project Structure
 
 ```text
-distributed-cache-cluster/
+CacheX-Distributed-Cache-Cluster/
 ├── backend/               # Express API, persistent connection queue, and metrics parser
 │   ├── routes/
 │   ├── services/          # coordinatorClient.js persistent TCP channel pool
@@ -354,6 +367,7 @@ distributed-cache-cluster/
 │   ├── src/
 │   │   ├── components/    # Sidebar, LoadingSkeletons, NodeStatusSection
 │   │   ├── pages/         # OverviewPage, OperationsPage, MetricsPage, EventsPage
+│   │   ├── services/      # api.js Axios gateway to reverse-proxy network (HTTPS URL base)
 │   │   ├── utils/         # metrics.js (analytics math), clusterUtils.js (deduplication)
 │   │   ├── main.jsx       # Root Router entry point
 │   │   └── Layout.jsx     # Global data fetching manager and context provider
@@ -361,7 +375,7 @@ distributed-cache-cluster/
 ├── cpp-core/              # High-performance storage nodes & cluster router
 │   ├── cache-node/        # server_docker.cpp (LRU memory core, file logs, streaming TCP loop)
 │   ├── coordinator_server.cpp # Consistent hash ring core & quorum driver
-│   ├── load_test.cpp     # Optimized native Winsock benchmarking script
+│   ├── load_test.cpp      # Optimized native Winsock benchmarking script
 │   └── CMakeLists.txt
 ├── docker-compose.yml
 └── README.md
