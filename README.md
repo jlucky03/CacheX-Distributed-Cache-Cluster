@@ -2,46 +2,31 @@
 
 # CacheX
 
-🚀 A distributed cache cluster simulator inspired by Redis Cluster and DynamoDB, featuring consistent hashing, replication, quorum protocols, failover recovery, WAL persistence, and real-time observability.
+🚀 A high-performance distributed cache cluster simulator inspired by Redis Cluster and DynamoDB, featuring consistent hashing, primary-replica replication, quorum protocols, automatic failover recovery, WAL persistence, and real-time observability.
 
-> Note: This preview shows the dashboard UI.  
-> The complete distributed cache cluster requires Docker Compose locally because it uses multiple C++ TCP services, a coordinator, and cache nodes.
+---
 
-<p align="center">
-  <a href="https://cachex-cluster.duckdns.org" target="_blank">
-    <img src="https://img.shields.io/badge/Live%20Demo-👉%20cachex--cluster.duckdns.org-brightgreen?style=for-the-badge&logo=opsgenie" alt="Live Demo" />
-  </a>
-</p>
+## 🌐 Live Cloud Deployment
+The full multi-process C++ engine, Express control plane, and React dashboard are live, containerized via Docker, and fully operational on AWS EC2:
+🔗 **[https://cachex-cluster.duckdns.org](https://cachex-cluster.duckdns.org)**
 
-<p align="center">
-  <strong>CacheX</strong> is a production-inspired distributed cache cluster simulator built with C++, Node.js, React, Docker, and Prometheus.
-</p>
+> **System Capability Note:** This live production sandbox is fully functional. You can interact with the dashboard, execute live cache operations, track real-time cluster metrics, and monitor live failover paths directly in the cloud. 
+
+---
 
 <p align="center">
-  <em>Simulate consistent hashing, replication, quorum protocols, automatic failover, WAL persistence, and real-time observability.</em>
+  <img src="docs/screenshots/dashboard-overview.png" alt="CacheX Architecture Banner" width="820" />
 </p>
 
 <p align="center">
   <a href="#license"><img src="https://img.shields.io/badge/License-MIT-blue.svg" alt="License" /></a>
+  <img src="https://img.shields.io/badge/AWS-EC2%20Live-orange?logo=amazon-aws" alt="AWS EC2" />
   <img src="https://img.shields.io/badge/C%2B%2B-Modern-blue?logo=c%2B%2B" alt="C++" />
   <img src="https://img.shields.io/badge/React-React-blue?logo=react" alt="React" />
   <img src="https://img.shields.io/badge/Node.js-LTS-green?logo=node.js" alt="Node.js" />
-  <img src="https://img.shields.io/badge/Docker-Docker-blue?logo=docker" alt="Docker" />
+  <img src="https://img.shields.io/badge/Docker-Orchestration-blue?logo=docker" alt="Docker" />
   <img src="https://img.shields.io/badge/Prometheus-Monitoring-orange?logo=prometheus" alt="Prometheus" />
-  <img src="https://img.shields.io/badge/Express-API-grey?logo=express" alt="Express" />
-  <img src="https://img.shields.io/badge/Recharts-Charts-red?logo=recharts" alt="Recharts" />
 </p>
-
----
-
----
-
-## 🌐 Live Deployment
-
-The system control plane is live and monitored here:
-🔗 **[https://cachex-cluster.duckdns.org](https://cachex-cluster.duckdns.org)**
-
-> **Note:** The cloud sandbox dashboard visualizes the active live cluster. Running heavy volumetric local benchmarks or massive node teardown cycles requires running the stack via the Docker Compose guide below.
 
 ---
 
@@ -380,20 +365,6 @@ CacheX-Distributed-Cache-Cluster/
 ├── docker-compose.yml
 └── README.md
 ```
----
-
-## Resume Impact
-
-CacheX is an ideal portfolio project for showcasing distributed systems expertise because it combines:
-
-- **Real distributed architecture** with coordinator, cache nodes, and replication.
-- **Fault-tolerant behavior** with failover and replica promotion.
-- **Persistence mechanisms** via WAL and recovery replay.
-- **Observability tooling** with dashboards, metrics, and event timelines.
-- **Containerized deployment** using Docker Compose for reproducible local clusters.
-
-This project demonstrates practical experience in systems design, reliability engineering, and end-to-end observability.
-
 ---
 
 ## Future Roadmap
