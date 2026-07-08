@@ -1,6 +1,6 @@
 import axios from "axios";
 
-const API = import.meta.env.VITE_API_URL || "http://localhost:3000";
+const API = import.meta.env.VITE_API_URL || "https://cachex-cluster.duckdns.org/api";
 
 export const getClusterNodes = () => {
   return axios.get(`${API}/cluster/nodes`);
