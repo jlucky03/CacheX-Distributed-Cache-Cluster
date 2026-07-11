@@ -88,10 +88,19 @@ export default function OverviewPage() {
         onRecoverNode={recoverNode}
       />
 
-      {/* Bottom row: terminal log + cluster config */}
-      <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
+     {/* Bottom row: terminal log + cluster config */}
+     <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
         <div className="xl:col-span-2">
-          <TerminalLog events={events} />
+          {(() => {
+            // Deduplicate incoming events by timestamp and message
+            const uniqueEvents = (events || []).filter((event, index, self) =>
+              index === self.findIndex((e) => 
+                e.timestamp === event.timestamp && e.message === event.message
+              )
+            );
+
+            return <TerminalLog events={uniqueEvents} logs={uniqueEvents} />;
+          })()}
         </div>
 
         <div className="rounded-xl border border-slate-800 bg-slate-900/40 p-5">

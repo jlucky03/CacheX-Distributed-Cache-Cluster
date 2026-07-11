@@ -36,13 +36,23 @@ export default function EventsPage() {
         
         {/* Left Column: Full-Width Event Streaming Terminal Console */}
         <div className="xl:col-span-2">
-          {/* Note: props parameters map to 'logs' or 'events' depending on your TerminalLog configuration declaration */}
-          <TerminalLog 
-            events={events} 
-            logs={events}
-            title="Live Event Timeline – cachex-coordinator@prod" 
-            onSelectLog={(log) => setSelectedEvent(log)} // Optional hook callback integration wireframe
-          />
+          {(() => {
+            // Deduplicate the array items safely inside an immediately-invoked function expression (IIFE)
+            const uniqueEvents = (events || []).filter((event, index, self) =>
+              index === self.findIndex((e) => 
+                e.timestamp === event.timestamp && e.message === event.message
+              )
+            );
+
+            return (
+              <TerminalLog 
+                events={uniqueEvents} 
+                logs={uniqueEvents} 
+                title="Live Event Timeline – cachex-coordinator@prod" 
+                onSelectLog={(log) => setSelectedEvent(log)}
+              />
+            );
+          })()}
         </div>
 
         {/* Right Column: Hot Key Analytics Panel */}
