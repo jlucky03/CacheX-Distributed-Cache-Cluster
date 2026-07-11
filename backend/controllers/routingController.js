@@ -1,5 +1,6 @@
 const { sendCommand } = require("../services/coordinatorClient");
 const { isSafeToken } = require("../utils/validators");
+const { sendCoordinatorUnavailable } = require("../utils/coordinatorErrors");
 
 async function getRoutingInfo(req, res) {
   const { key } = req.params;
@@ -10,7 +11,14 @@ async function getRoutingInfo(req, res) {
     });
   }
 
-  const result = await sendCommand(`ROUTE ${key}`);
+  let result;
+
+  try {
+    result = await sendCommand(`ROUTE ${key}`);
+  } catch {
+    return sendCoordinatorUnavailable(res);
+  }
+
   res.json(JSON.parse(result));
 }
 

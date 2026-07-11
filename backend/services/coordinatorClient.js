@@ -2,20 +2,60 @@ const net = require("net");
 
 const COORDINATOR_PORT = 7000;
 const COORDINATOR_HOST = process.env.COORDINATOR_HOST || "127.0.0.1";
+const MESSAGE_DELIMITER = "\n";
 
 let client = null;
 let requestQueue = [];
 let isConnecting = false;
+let receiveBuffer = "";
+
+/**
+ * Resolves the next in-flight request with a complete coordinator response.
+ */
+function deliverResponse(message) {
+  if (requestQueue.length === 0) {
+    console.warn(
+      "[TCP Pool] Received unexpected response with no pending request:",
+      message.slice(0, 120)
+    );
+    return;
+  }
+
+  const currentRequest = requestQueue.shift();
+  currentRequest.resolve(message);
+  processQueue();
+}
+
+/**
+ * Accumulates raw TCP chunks and extracts newline-delimited frames.
+ */
+function processIncomingData(chunk) {
+  receiveBuffer += chunk.toString();
+
+  let delimiterIndex = receiveBuffer.indexOf(MESSAGE_DELIMITER);
+  while (delimiterIndex !== -1) {
+    const message = receiveBuffer.slice(0, delimiterIndex).trim();
+    receiveBuffer = receiveBuffer.slice(delimiterIndex + MESSAGE_DELIMITER.length);
+
+    if (message) {
+      deliverResponse(message);
+    }
+
+    delimiterIndex = receiveBuffer.indexOf(MESSAGE_DELIMITER);
+  }
+}
 
 /**
  * Initializes and establishes the persistent connection to the C++ coordinator.
  */
 function establishConnection() {
   if (client || isConnecting) return;
-  
+
   isConnecting = true;
-  console.log(`[TCP Pool] Connecting to C++ Coordinator at ${COORDINATOR_HOST}:${COORDINATOR_PORT}...`);
-  
+  console.log(
+    `[TCP Pool] Connecting to C++ Coordinator at ${COORDINATOR_HOST}:${COORDINATOR_PORT}...`
+  );
+
   const socket = new net.Socket();
   socket.setTimeout(5000);
 
@@ -23,20 +63,12 @@ function establishConnection() {
     console.log("[TCP Pool] Successfully connected and holding persistent channel.");
     client = socket;
     isConnecting = false;
-    
-    // Flush any pending backlogged requests immediately
+
     processQueue();
   });
 
   socket.on("data", (data) => {
-    if (requestQueue.length === 0) return;
-    
-    // Dequeue the matching pending promise and resolve it
-    const currentRequest = requestQueue.shift();
-    currentRequest.resolve(data.toString());
-    
-    // Process next item in line
-    processQueue();
+    processIncomingData(data);
   });
 
   socket.on("timeout", () => {
@@ -51,21 +83,25 @@ function establishConnection() {
 
   socket.on("close", () => {
     console.log("[TCP Pool] Connection closed. Attempting scheduled reconnect...");
+    receiveBuffer = "";
     client = null;
     isConnecting = false;
-    // Auto-reconnect loop after a brief safe cooldown period
     setTimeout(establishConnection, 2000);
   });
 }
 
 /**
- * Safely rejects the current running task if a catastrophic network drop happens.
+ * Rejects every queued request when the coordinator channel fails.
  */
 function handleSocketFailure(errorMessage) {
-  if (requestQueue.length > 0) {
-    const activeTask = requestQueue.shift();
-    activeTask.reject(new Error(errorMessage));
+  receiveBuffer = "";
+  const error = new Error(errorMessage);
+
+  while (requestQueue.length > 0) {
+    const task = requestQueue.shift();
+    task.reject(error);
   }
+
   if (client) {
     client.destroy();
     client = null;
@@ -77,29 +113,27 @@ function handleSocketFailure(errorMessage) {
  */
 function processQueue() {
   if (!client || requestQueue.length === 0) return;
-  
+
   const nextTask = requestQueue[0];
   if (!nextTask.isSent) {
     nextTask.isSent = true;
-    client.write(nextTask.command);
+    client.write(`${nextTask.command}${MESSAGE_DELIMITER}`);
   }
 }
 
 /**
- * SDE-1 Multiplexed Command Pipeline Interface
+ * Multiplexed command pipeline interface.
  */
 function sendCommand(command) {
   return new Promise((resolve, reject) => {
-    // Enqueue task metadata
     requestQueue.push({
       command,
       resolve,
       reject,
       isSent: false,
-      timestamp: Date.now()
+      timestamp: Date.now(),
     });
 
-    // Lazy initialization guard
     if (!client) {
       establishConnection();
     } else {
@@ -108,7 +142,6 @@ function sendCommand(command) {
   });
 }
 
-// Initial establish push on boot
 establishConnection();
 
 module.exports = { sendCommand };

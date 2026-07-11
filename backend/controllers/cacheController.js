@@ -1,6 +1,7 @@
 const { sendCommand } = require("../services/coordinatorClient");
 const { isSafeToken } = require("../utils/validators");
 const { addEvent } = require("../utils/eventStore");
+const { sendCoordinatorUnavailable } = require("../utils/coordinatorErrors");
 
 let failoversTotalRef = null;
 
@@ -17,7 +18,13 @@ async function setCache(req, res) {
     });
   }
 
-  const result = await sendCommand(`SET ${key} ${value} ${ttl}`);
+  let result;
+
+  try {
+    result = await sendCommand(`SET ${key} ${value} ${ttl}`);
+  } catch {
+    return sendCoordinatorUnavailable(res);
+  }
 
   addEvent("SET", `SET ${key} stored with ttl=${ttl}`);
 
@@ -37,7 +44,13 @@ async function getCache(req, res) {
     });
   }
 
-  const result = await sendCommand(`GET ${key}`);
+  let result;
+
+  try {
+    result = await sendCommand(`GET ${key}`);
+  } catch {
+    return sendCoordinatorUnavailable(res);
+  }
 
   try {
     const parsed = JSON.parse(result);
@@ -77,7 +90,13 @@ async function deleteCache(req, res) {
     });
   }
 
-  const result = await sendCommand(`DEL ${key}`);
+  let result;
+
+  try {
+    result = await sendCommand(`DEL ${key}`);
+  } catch {
+    return sendCoordinatorUnavailable(res);
+  }
 
   addEvent("DEL", `DEL ${key}`);
 

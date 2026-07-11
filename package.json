@@ -1,0 +1,8 @@
+{
+  "name": "cachex-benchmark",
+  "private": true,
+  "description": "Standalone load testing utilities for CacheX",
+  "dependencies": {
+    "axios": "^1.16.1"
+  }
+}

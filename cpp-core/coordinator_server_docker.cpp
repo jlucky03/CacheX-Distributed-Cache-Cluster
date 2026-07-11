@@ -539,6 +539,7 @@ int main() {
             buffer[bytes] = '\0';
             string command(buffer);
             string response = handleCommand(ring, command);
+            response += "\n";
             send(clientSocket, response.c_str(), response.size(), 0);
         }
         close(clientSocket);

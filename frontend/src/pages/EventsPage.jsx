@@ -1,96 +1,121 @@
 import { useState } from "react";
 import { useOutletContext } from "react-router-dom";
+import TerminalLog from "../components/TerminalLog";
 import { getEventImpact } from "../utils/clusterUtils";
 
 export default function EventsPage() {
   const { events = [], topKeys = [] } = useOutletContext();
   const [selectedEvent, setSelectedEvent] = useState(null);
 
+  // Safe mapping configuration if topKeys arrives structurally as an array or object dictionary split
+  const hotKeysList = Array.isArray(topKeys)
+    ? topKeys
+    : topKeys && typeof topKeys === "object"
+    ? Object.entries(topKeys).map(([key, hits]) => ({ key, hits }))
+    : [];
+
+  const sortedHotKeys = [...hotKeysList].sort((a, b) => b.hits - a.hits);
+
   return (
-    <div>
-      <section id="events">
-        <h1>Live Cluster Events</h1>
-        <p>Real-time timeline of cluster operations, failover activity, and hot keys.</p>
+    <div className="space-y-6 p-6 bg-slate-950 text-slate-100 min-h-screen">
+      {/* Page Header */}
+      <div>
+        <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-blue-400">
+          Observability Plane
+        </p>
+        <h1 className="text-3xl font-bold tracking-tight text-white mt-1">
+          Live Cluster Events
+        </h1>
+        <p className="text-sm text-slate-400 mt-1">
+          Real-time auditing timeline of internal routing commands, consensus rebalancing events, and hot keys.
+        </p>
+      </div>
 
-        <div className="events-page-grid">
-          <div className="events-panel">
-            {events.length === 0 ? (
-              <p className="empty-events">
-                No cluster events yet. Perform cache or node operations to generate events.
-              </p>
-            ) : (
-              events.map((event, index) => (
-                <div
-                  className="event-card"
-                  key={index}
-                  onClick={() => setSelectedEvent(event)}
-                  style={{ cursor: "pointer" }}
-                >
-                  {/* SDE-1 Best Practice: Parse the epoch integer directly to localized client time string */}
-                  <div className="event-time">
-                    {new Date(event.timestamp || Date.now()).toLocaleTimeString([], {
-                      hour: "2-digit",
-                      minute: "2-digit",
-                      second: "2-digit",
-                    })}
-                  </div>
-
-                  <div className={`event-badge badge-${event.type}`}>
-                    {event.type}
-                  </div>
-
-                  <div className="event-message">{event.message}</div>
-                </div>
-              ))
-            )}
-          </div>
-
-          <section className="hotkeys-card events-hotkeys">
-            <h2>🔥 Top Hot Keys</h2>
-
-            {topKeys.length === 0 ? (
-              <p className="empty-events">No hot keys yet. Run some GET requests.</p>
-            ) : (
-              topKeys.slice(0, 10).map((item, index) => (
-                <div className="hotkey-row" key={index}>
-                  <span>
-                    #{index + 1} {item.key}
-                  </span>
-                  <b>{item.hits} hits</b>
-                </div>
-              ))
-            )}
-          </section>
+      {/* Responsive Two-Column Grid Shell */}
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-3 items-start">
+        
+        {/* Left Column: Full-Width Event Streaming Terminal Console */}
+        <div className="xl:col-span-2">
+          {/* Note: props parameters map to 'logs' or 'events' depending on your TerminalLog configuration declaration */}
+          <TerminalLog 
+            events={events} 
+            logs={events}
+            title="Live Event Timeline – cachex-coordinator@prod" 
+            onSelectLog={(log) => setSelectedEvent(log)} // Optional hook callback integration wireframe
+          />
         </div>
 
-        {selectedEvent && (
-          <div className="route-card">
-            <h3>Event Details</h3>
-
-            <div className="metric-list">
-              <p><span>Type</span><b>{selectedEvent.type}</b></p>
-              <p><span>Time</span>
-                <b>
-                  {new Date(selectedEvent.timestamp || Date.now()).toLocaleTimeString([], {
-                    hour: "2-digit",
-                    minute: "2-digit",
-                    second: "2-digit",
-                  })}
-                </b>
-              </p>
-              <p><span>Message</span><b>{selectedEvent.message}</b></p>
-              <p><span>Impact</span><b>{getEventImpact(selectedEvent)}</b></p>
-            </div>
-
-            <button
-              className="secondary-btn"
-              onClick={() => setSelectedEvent(null)}
-            >
-              Close
-            </button>
+        {/* Right Column: Hot Key Analytics Panel */}
+        <section className="bg-slate-900/40 backdrop-blur-md border border-slate-800/80 rounded-xl p-6 space-y-4">
+          <div>
+            <span className="text-[10px] font-bold uppercase tracking-[0.18em] text-amber-400 block">
+              Data Plane Analytics
+            </span>
+            <h2 className="text-lg font-semibold text-white mt-1">Top Hot Keys</h2>
           </div>
-        )}
-      </section>
+
+          {sortedHotKeys.length === 0 ? (
+            <div className="text-center py-8 border border-dashed border-slate-800 rounded-xl text-slate-500 text-xs font-mono bg-slate-950/20">
+              Awaiting payload streams. Run load testing tasks to evaluate traffic saturation splits.
+            </div>
+          ) : (
+            <div className="space-y-2">
+              {sortedHotKeys.slice(0, 10).map((item, index) => (
+                <div
+                  key={item.key || index}
+                  className="flex items-center justify-between rounded-lg border border-slate-800/60 bg-slate-950/60 px-3 py-2 font-mono text-sm transition-all hover:border-slate-700"
+                >
+                  <span className="text-slate-400 truncate max-w-[160px] md:max-w-xs">
+                    #{index + 1}{" "}
+                    <span className="text-slate-200">{item.key}</span>
+                  </span>
+                  <span className="bg-amber-950/30 border border-amber-900/50 text-amber-400 text-xs px-2.5 py-0.5 rounded-md font-bold shrink-0">
+                    {item.hits} hits
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+      </div>
+
+      {/* Interactive Detail Drawer Inspector Panel */}
+      {selectedEvent && (
+        <section className="bg-slate-900/40 backdrop-blur-md border border-slate-800/80 rounded-xl p-6 space-y-4 animate-fadeIn">
+          <h3 className="text-lg font-semibold text-white border-b border-slate-800 pb-2">
+            Detailed Event Telemetry Inspector
+          </h3>
+          <dl className="space-y-3 font-mono text-xs">
+            <div className="flex flex-col sm:flex-row sm:justify-between border-b border-slate-800/40 pb-2 gap-1">
+              <dt className="text-slate-500 font-sans">Operation Classification Type</dt>
+              <dd className="text-blue-400 font-bold">{selectedEvent.type}</dd>
+            </div>
+            <div className="flex flex-col sm:flex-row sm:justify-between border-b border-slate-800/40 pb-2 gap-1">
+              <dt className="text-slate-500 font-sans">System Capture Timestamp</dt>
+              <dd className="text-slate-300">
+                {new Date(selectedEvent.timestamp || Date.now()).toLocaleTimeString()}
+              </dd>
+            </div>
+            <div className="flex flex-col sm:flex-row sm:justify-between border-b border-slate-800/40 pb-2 gap-1">
+              <dt className="text-slate-500 font-sans">Raw Protocol Message String</dt>
+              <dd className="text-slate-200 break-all max-w-xl">{selectedEvent.message}</dd>
+            </div>
+            <div className="flex flex-col sm:flex-row sm:justify-between gap-1">
+              <dt className="text-slate-500 font-sans">Calculated Cluster Impact Analysis</dt>
+              <dd className="text-emerald-400 font-sans text-sm font-medium sm:text-right max-w-md">
+                {getEventImpact(selectedEvent)}
+              </dd>
+            </div>
+          </dl>
+          <button
+            type="button"
+            className="bg-slate-800 hover:bg-slate-700 text-slate-300 font-medium px-4 py-2 rounded-lg transition-colors text-xs"
+            onClick={() => setSelectedEvent(null)}
+          >
+            Dismiss Inspector
+          </button>
+        </section>
+      )}
     </div>
   );
 }

@@ -1,11 +1,18 @@
 const { sendCommand } = require("../services/coordinatorClient");
 const { parseStats } = require("../utils/statsParser");
 const { addEvent, getEvents } = require("../utils/eventStore");
+const { sendCoordinatorUnavailable } = require("../utils/coordinatorErrors");
 
 async function getClusterStats(req, res) {
-  const result = await sendCommand("CLUSTER_STATS");
-  const raw = JSON.parse(result);
+  let result;
 
+  try {
+    result = await sendCommand("CLUSTER_STATS");
+  } catch {
+    return sendCoordinatorUnavailable(res);
+  }
+
+  const raw = JSON.parse(result);
   const parsed = {};
 
   for (const node in raw) {
@@ -16,16 +23,26 @@ async function getClusterStats(req, res) {
 }
 
 async function getTopKeys(req, res) {
+  let result;
+
   try {
-    const result = await sendCommand("CLUSTER_TOP_KEYS");
-    res.json(JSON.parse(result));
-  } catch (err) {
-    res.status(500).json({ error: err.toString() });
+    result = await sendCommand("CLUSTER_TOP_KEYS");
+  } catch {
+    return sendCoordinatorUnavailable(res);
   }
+
+  res.json(JSON.parse(result));
 }
 
 async function getClusterNodes(req, res) {
-  const result = await sendCommand("NODES");
+  let result;
+
+  try {
+    result = await sendCommand("NODES");
+  } catch {
+    return sendCoordinatorUnavailable(res);
+  }
+
   res.json(JSON.parse(result));
 }
 
@@ -64,29 +81,29 @@ async function sendClusterCommand(req, res) {
     });
   }
 
+  let result;
+
   try {
-    const result = await sendCommand(trimmedCommand);
+    result = await sendCommand(trimmedCommand);
+  } catch {
+    return sendCoordinatorUnavailable(res);
+  }
 
-    if (result.startsWith("NODE_ADDED")) {
-      addEvent("NODE_ADDED", result);
-    } else if (result.startsWith("NODE_REMOVED")) {
-      addEvent("NODE_REMOVED", result);
-    }
+  if (result.startsWith("NODE_ADDED")) {
+    addEvent("NODE_ADDED", result);
+  } else if (result.startsWith("NODE_REMOVED")) {
+    addEvent("NODE_REMOVED", result);
+  }
 
-    try {
-      res.json({
-        command: trimmedCommand,
-        result: JSON.parse(result),
-      });
-    } catch {
-      res.json({
-        command: trimmedCommand,
-        result,
-      });
-    }
-  } catch (err) {
-    res.status(503).json({
-      error: err.toString(),
+  try {
+    res.json({
+      command: trimmedCommand,
+      result: JSON.parse(result),
+    });
+  } catch {
+    res.json({
+      command: trimmedCommand,
+      result,
     });
   }
 }
@@ -96,7 +113,13 @@ function getClusterEvents(req, res) {
 }
 
 async function clearCluster(req, res) {
-  const result = await sendCommand("CLUSTER_CLEAR");
+  let result;
+
+  try {
+    result = await sendCommand("CLUSTER_CLEAR");
+  } catch {
+    return sendCoordinatorUnavailable(res);
+  }
 
   addEvent("CLEAR", "Cluster cleared");
 
@@ -108,7 +131,13 @@ async function clearCluster(req, res) {
 }
 
 async function killNode(req, res) {
-  const result = await sendCommand(`KILL ${req.params.node}`);
+  let result;
+
+  try {
+    result = await sendCommand(`KILL ${req.params.node}`);
+  } catch {
+    return sendCoordinatorUnavailable(res);
+  }
 
   addEvent("NODE_DOWN", `${req.params.node} marked DOWN`);
 
@@ -116,12 +145,18 @@ async function killNode(req, res) {
 }
 
 async function recoverNode(req, res) {
-  const result = await sendCommand(`RECOVER ${req.params.node}`);
+  let result;
+  let statsResult;
 
-  const statsResult = await sendCommand("CLUSTER_STATS");
+  try {
+    result = await sendCommand(`RECOVER ${req.params.node}`);
+    statsResult = await sendCommand("CLUSTER_STATS");
+  } catch {
+    return sendCoordinatorUnavailable(res);
+  }
+
   const rawStats = JSON.parse(statsResult);
   const nodeStats = parseStats(rawStats[req.params.node]);
-
   const recoveredCommands = nodeStats.recovered || 0;
 
   addEvent("NODE_UP", `${req.params.node} marked UP and rejoined the cluster`);
@@ -143,21 +178,25 @@ async function runLoadTest(req, res) {
 
   const start = Date.now();
 
-  for (let i = 0; i < keysInserted; i++) {
-    const key = `load${i}`;
-    const value = `value${i}`;
+  try {
+    for (let i = 0; i < keysInserted; i++) {
+      const key = `load${i}`;
+      const value = `value${i}`;
 
-    await sendCommand(`SET ${key} ${value} 0`);
-    writes++;
+      await sendCommand(`SET ${key} ${value} 0`);
+      writes++;
 
-    const getRes = await sendCommand(`GET ${key}`);
-    reads++;
+      const getRes = await sendCommand(`GET ${key}`);
+      reads++;
 
-    if (getRes && getRes.includes(value)) {
-      hits++;
-    } else {
-      misses++;
+      if (getRes && getRes.includes(value)) {
+        hits++;
+      } else {
+        misses++;
+      }
     }
+  } catch {
+    return sendCoordinatorUnavailable(res);
   }
 
   const durationMs = Date.now() - start;
@@ -169,8 +208,7 @@ async function runLoadTest(req, res) {
       ? totalOperations
       : Math.round((totalOperations * 1000) / durationMs);
 
-  addEvent("LOAD_TEST", `Load test completed with ${totalOperations} requests`);
-
+addEvent("LOAD_TEST", `Load test completed with ${keysInserted} unique key iterations (${totalOperations} total requests)`);
   res.json({
     keysInserted,
     writes,

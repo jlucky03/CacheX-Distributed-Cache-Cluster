@@ -4,7 +4,6 @@ import { ToastContainer, toast } from "react-toastify";
 import { AlertTriangle, RotateCcw } from "lucide-react";
 import "react-toastify/dist/ReactToastify.css";
 import Sidebar from "./components/Sidebar";
-import { SummaryCardsLoader } from "./components/LoadingSkeletons";
 import {
   getClusterNodes,
   getClusterStats,
@@ -23,9 +22,10 @@ export default function Layout() {
   const [history, setHistory] = useState([]);
   const [loading, setLoading] = useState(false);
   const [fetchError, setFetchError] = useState(false);
-const addLocalEvent = (type, message) => {
+
+  const addLocalEvent = (type, message) => {
     const newEvent = {
-      timestamp: Date.now(), // Use numerical epoch timestamps
+      timestamp: Date.now(),
       type,
       message,
     };
@@ -33,6 +33,7 @@ const addLocalEvent = (type, message) => {
     setLocalEvents((prev) => [newEvent, ...prev].slice(0, 60));
     setEvents((prev) => mergeEvents([], [newEvent, ...prev]));
   };
+
   const fetchData = async () => {
     setLoading(true);
 
@@ -49,7 +50,6 @@ const addLocalEvent = (type, message) => {
       setEvents((prev) => mergeEvents(eventsRes.data || [], prev));
       setTopKeys(topKeysRes.data || []);
 
-      // Clean SDE-1 Refactor: Offload math calculations safely to your utility function
       try {
         setHistory((prev) => calculateHistorySeries(prev, statsRes.data));
       } catch (e) {
@@ -76,7 +76,6 @@ const addLocalEvent = (type, message) => {
     return () => clearInterval(id);
   }, []);
 
-  // SDE-1 Fix: Make sure 'history' is included in your shared page data parameters context link
   const pageData = {
     nodes,
     stats,
@@ -91,38 +90,47 @@ const addLocalEvent = (type, message) => {
 
   return (
     <>
-      <ToastContainer position="top-right" />
+      <ToastContainer
+        position="top-right"
+        theme="dark"
+        toastClassName="!bg-slate-900 !text-slate-100 !border !border-slate-800"
+      />
 
-      <div className="dashboard-layout">
+      <div className="flex min-h-screen bg-slate-950">
         <Sidebar />
 
-        <main className="app">
+        <main className="flex-1 overflow-x-hidden">
           {fetchError && (
-            <div className="offline-banner">
-              <div className="banner-content">
-                <AlertTriangle size={18} className="banner-icon" />
-                <div className="banner-text">
-                  <p className="banner-title">Connection Error</p>
-                  <p className="banner-message">
-                    Unable to refresh cluster data. Make sure backend and coordinator are running.
-                  </p>
+            <div className="border-b border-red-500/30 bg-red-950/40 px-6 py-3">
+              <div className="flex flex-wrap items-center justify-between gap-4">
+                <div className="flex items-start gap-3">
+                  <AlertTriangle size={18} className="mt-0.5 shrink-0 text-red-400" />
+                  <div>
+                    <p className="text-sm font-semibold text-red-200">
+                      Connection Error
+                    </p>
+                    <p className="text-xs text-red-300/80">
+                      Unable to refresh cluster data. Make sure backend and
+                      coordinator are running.
+                    </p>
+                  </div>
                 </div>
-                <button 
-                  className="banner-retry-btn" 
+                <button
+                  type="button"
+                  className="flex items-center gap-2 rounded-md border border-red-500/30 bg-red-500/10 px-3 py-1.5 text-xs font-medium text-red-300 transition hover:bg-red-500/20"
                   onClick={() => {
                     setFetchError(false);
                     fetchData();
                   }}
                   title="Retry connection"
                 >
-                  <RotateCcw size={16} />
+                  <RotateCcw size={14} />
                   Retry
                 </button>
               </div>
             </div>
           )}
 
-          {/* SDE-1 Best Practice: The loaders are handled cleanly down inside individual sub-pages via context hooks now */}
           <Outlet context={pageData} />
         </main>
       </div>
