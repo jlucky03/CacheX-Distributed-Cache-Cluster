@@ -6,6 +6,8 @@ import tailwindcss from '@tailwindcss/vite'
 export default defineConfig({
   plugins: [react(), tailwindcss()],
   server: {
+    // 🌟 ADD THIS BLOCK RIGHT HERE LOCALLY:
+    allowedHosts: ['cachex-cluster.duckdns.org'],
     proxy: {
       '/api': {
         target: process.env.API_PROXY_TARGET || 'http://localhost:3000',
